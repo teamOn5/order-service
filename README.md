@@ -47,10 +47,28 @@ Spring Boot / Java / Gradle 기반 Layered Architecture (`Controller - Service -
 
 ## 문서
 
+- [Notion 원본 작업공간 — 주문서비스개발](https://app.notion.com/p/1db21e94b7978060939deecae82f8cac)
+
+### 확정본 Notion 문서
+
+| Notion 정본 | 레포 문서 |
+|---|---|
+| [요구사항 분석 · 기능 제안서 · API/Kafka/DB 설계](https://app.notion.com/p/42921e94b79781ea8435e1b4be730583) | [API 명세](docs/API_SPEC.md), [Kafka 이벤트](docs/KAFKA_EVENTS.md), [DB 스키마 초안](docs/DB_SCHEMA.md) |
+| [상세 기능 명세서](https://app.notion.com/p/42921e94b7978115a551c0eb9f6f1c23) | [API 명세](docs/API_SPEC.md), [DB 스키마 초안](docs/DB_SCHEMA.md) |
+| [레이어드 이슈 로드맵](https://app.notion.com/p/42921e94b79781498be2da6ebdf0780f) | [LAYERED_ISSUE_ROADMAP.md](docs/LAYERED_ISSUE_ROADMAP.md) |
+| [개발 규칙 & PR 코드리뷰 트러블슈팅](https://app.notion.com/p/42921e94b797816da00bf3be8e0ff6ac) | [AGENTS.md](AGENTS.md) |
+
+### 보조 참고
+
+- [AGENTS.md — order-service AI Agent Development Loop & 규칙](https://app.notion.com/p/42921e94b79781c38ceadf2931fea53f) · 에이전트 루프 참고용
+
+### 레포 문서
+
 - [API 명세](docs/API_SPEC.md)
 - [Kafka 이벤트 명세](docs/KAFKA_EVENTS.md)
 - [DB 스키마 초안](docs/DB_SCHEMA.md)
 - [계층형 이슈 로드맵](docs/LAYERED_ISSUE_ROADMAP.md)
+- [에이전트 개발 규칙](AGENTS.md)
 
 ## 사전 개발 상태
 
