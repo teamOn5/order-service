@@ -15,8 +15,6 @@ spring:
       host: ${SPRING_DATA_REDIS_HOST}
       port: ${SPRING_DATA_REDIS_PORT}
       password: ${SPRING_DATA_REDIS_PASSWORD}
-    mongodb:
-      uri: ${SPRING_DATA_MONGODB_URI}
 
 eureka:
   client:
@@ -38,6 +36,6 @@ management:
 
 springdoc:
   api-docs:
-    path: /api/order/v3/api-docs
+    path: /v3/api-docs
   swagger-ui:
     path: /swagger-ui.html

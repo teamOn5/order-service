@@ -21,8 +21,8 @@ jobs:
     runs-on: ubuntu-latest
 
     env:
-      GITHUB_USERNAME: ${{ ryeonjingit }}
-      GITHUB_TOKEN: ${{ RJTOKEN }}
+      GITHUB_USERNAME: ${{ github.actor }}
+      GITHUB_TOKEN: ${{ secrets.GH_PACKAGES_TOKEN || secrets.GITHUB_TOKEN }}
 
     steps:
       - name: 1. 코드 체크아웃
