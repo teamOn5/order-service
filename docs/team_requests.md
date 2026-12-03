@@ -151,7 +151,7 @@
 
 | # | 우선 | 요청 | 이유 |
 |---|---|---|---|
-| GW-1 | **P0** | 외부 요청의 `/*/internal/**` **차단** | `/{서비스ID}/**` + StripPrefix 구조에서 내부 API가 외부에 노출됨 |
+| GW-1 | **P0** | 주문 라우트 추가 (live·coupon과 같은 경로 직접 라우팅): `/api/v1/orders/**`, `/api/v1/seller/shops/*/orders/**`, `/api/v1/payments/**`, api-docs `/api/order-service/v3/api-docs` → `lb://order-service`. `/order-service/**` prefix 라우트와 `/internal/**` 라우트는 만들지 않음 | 내부 API(`/internal/orders/**`)를 외부에 노출하지 않기 위함 |
 | GW-2 | P1 | **`X-User-Role`** 헤더 주입 (BUYER / SELLER / MANAGER) | 판매자 주문·배송 API 권한 검증. 현재 `X-Account-Id`, `X-Internal-Token`만 있음 |
 | GW-3 | P2 | user-service 이름 변경(`user-profile-service`)에 맞춘 라우트 PR #2 머지 여부 | gateway-server PR #2 |
 
