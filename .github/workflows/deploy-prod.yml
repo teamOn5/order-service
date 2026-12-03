@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: 1. 코스 체크아웃
+      - name: 1. 코드 체크아웃
         uses: actions/checkout@v4
 
       - name: 2. JDK 17 설치
@@ -48,8 +48,11 @@ jobs:
 
       - name: 6. 백엔드 EC2 원격 자동 배포
         env:
-          EC2_HOST: ${{ secrets.EC2_HOST || '15.164.172.146' }}
+          EC2_HOST: ${{ secrets.EC2_HOST }}
           EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          APP_DIR: apps/${{ env.SERVICE_NAME }}
+          DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
+          IMAGE_TAG: ${{ github.sha }}
           DB_HOST: ${{ secrets.DB_HOST }}
           SPRING_DATASOURCE_USERNAME: ${{ secrets.SPRING_DATASOURCE_USERNAME }}
           SPRING_DATASOURCE_PASSWORD: ${{ secrets.SPRING_DATASOURCE_PASSWORD }}
@@ -60,12 +63,16 @@ jobs:
           EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: ${{ secrets.EUREKA_CLIENT_SERVICEURL_DEFAULTZONE }}
           BACKEND_EC2_PRIVATE_IP: ${{ secrets.BACKEND_EC2_PRIVATE_IP }}
         run: |
+          set -e
           mkdir -p ~/.ssh
           printf '%s\n' "$EC2_SSH_KEY" > ~/.ssh/id_rsa
           chmod 600 ~/.ssh/id_rsa
-          ssh -o StrictHostKeyChecking=no ubuntu@"$EC2_HOST" "mkdir -p ~/infra-backend ~/apps/${{ env.SERVICE_NAME }}"
-          scp -o StrictHostKeyChecking=no docker-compose.prod.yml ubuntu@"$EC2_HOST":~/apps/${{ env.SERVICE_NAME }}/docker-compose.prod.yml
-          cat <<EOF | ssh -o StrictHostKeyChecking=no ubuntu@"$EC2_HOST" "cat > ~/infra-backend/.env"
+          SSH_OPTS="-o StrictHostKeyChecking=no"
+          ssh $SSH_OPTS ubuntu@"$EC2_HOST" "mkdir -p $APP_DIR"
+          scp $SSH_OPTS docker-compose.prod.yml ubuntu@"$EC2_HOST":"$APP_DIR/docker-compose.prod.yml"
+          cat <<EOF | ssh $SSH_OPTS ubuntu@"$EC2_HOST" "umask 077 && cat > $APP_DIR/.env"
+          DOCKER_USERNAME=$DOCKER_USERNAME
+          IMAGE_TAG=$IMAGE_TAG
           DB_HOST=$DB_HOST
           SPRING_DATASOURCE_USERNAME=$SPRING_DATASOURCE_USERNAME
           SPRING_DATASOURCE_PASSWORD=$SPRING_DATASOURCE_PASSWORD
@@ -73,15 +80,13 @@ jobs:
           SPRING_DATA_REDIS_PORT=$SPRING_DATA_REDIS_PORT
           SPRING_DATA_REDIS_PASSWORD=$SPRING_DATA_REDIS_PASSWORD
           SPRING_KAFKA_BOOTSTRAP_SERVERS=$SPRING_KAFKA_BOOTSTRAP_SERVERS
-          SPRING_DATA_MONGODB_URI=$SPRING_DATA_MONGODB_URI
           EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=$EUREKA_CLIENT_SERVICEURL_DEFAULTZONE
           BACKEND_EC2_PRIVATE_IP=$BACKEND_EC2_PRIVATE_IP
           EOF
-          ssh -o StrictHostKeyChecking=no ubuntu@"$EC2_HOST" "
+          ssh $SSH_OPTS ubuntu@"$EC2_HOST" "
             set -e
-            export DOCKER_USERNAME=${{ secrets.DOCKER_USERNAME }}
-            export IMAGE_TAG=${{ github.sha }}
-            docker compose --env-file ~/infra-backend/.env -f ~/apps/${{ env.SERVICE_NAME }}/docker-compose.prod.yml pull
-            docker compose --env-file ~/infra-backend/.env -f ~/apps/${{ env.SERVICE_NAME }}/docker-compose.prod.yml up -d --no-deps
+            cd $APP_DIR
+            docker compose --env-file .env -f docker-compose.prod.yml pull
+            docker compose --env-file .env -f docker-compose.prod.yml up -d --no-deps
             docker image prune -f
           "
