@@ -57,6 +57,10 @@ public class OrderItem {
     return item;
   }
 
+  void changeStatus(OrderItemStatus status) {
+    this.status = Objects.requireNonNull(status);
+  }
+
   private static void validatePrice(long regularUnitPrice, long saleUnitPrice) {
     if (saleUnitPrice < 0 || regularUnitPrice < saleUnitPrice) {
       throw new BusinessException(OrderErrorCode.INVALID_ORDER_ITEM_PRICE);

@@ -1,0 +1,170 @@
+package com.teamon5.livepick.order.domain.model;
+
+import static com.teamon5.livepick.order.domain.model.OrderFixtures.NOW;
+import static com.teamon5.livepick.order.domain.model.OrderFixtures.directOrder;
+import static com.teamon5.livepick.order.domain.model.OrderFixtures.item;
+import static com.teamon5.livepick.order.domain.model.OrderFixtures.shop;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.msa.common.core.error.BusinessException;
+import com.teamon5.livepick.order.domain.enums.DeliveryStatus;
+import com.teamon5.livepick.order.domain.enums.OrderItemStatus;
+import com.teamon5.livepick.order.domain.enums.OrderStatus;
+import com.teamon5.livepick.order.domain.exception.OrderErrorCode;
+import java.time.LocalDateTime;
+import java.util.UUID;
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
+import org.junit.jupiter.api.Test;
+
+class OrderStatusTransitionTest {
+
+  private static final LocalDateTime LATER = NOW.plusMinutes(5);
+  private static final UUID CANCEL_REQUEST = UUID.randomUUID();
+
+  @Test
+  void 결제_승인되면_결제_완료로_바뀌고_배송_준비_상태가_된다() {
+    Order order = newOrder();
+
+    order.markPaid(LATER);
+
+    assertThat(order.getStatus()).isEqualTo(OrderStatus.PAID);
+    assertThat(order.getPaidAt()).isEqualTo(LATER);
+    assertThat(order.wasPaid()).isTrue();
+    assertState(order, OrderItemStatus.PAID, DeliveryStatus.READY_FOR_SHIPPING);
+  }
+
+  @Test
+  void 이미_결제된_주문은_다시_결제_완료로_바꿀_수_없다() {
+    Order order = newOrder();
+    order.markPaid(LATER);
+
+    assertErrorCode(() -> order.markPaid(LATER), OrderErrorCode.INVALID_ORDER_STATUS_TRANSITION);
+  }
+
+  @Test
+  void 취소를_요청하면_직전_상태와_요청_키를_기록하고_자원은_그대로_둔다() {
+    Order order = paidOrder();
+
+    order.requestCancel(CANCEL_REQUEST);
+
+    assertThat(order.getStatus()).isEqualTo(OrderStatus.CANCEL_REQUESTED);
+    assertThat(order.getStatusBeforeCancel()).isEqualTo(OrderStatus.PAID);
+    assertThat(order.getCancelRequestUuid()).isEqualTo(CANCEL_REQUEST);
+    assertState(order, OrderItemStatus.CANCEL_REQUESTED, DeliveryStatus.READY_FOR_SHIPPING);
+  }
+
+  @Test
+  void 취소_요청_중이거나_취소된_주문은_다시_취소를_요청할_수_없다() {
+    Order order = newOrder();
+    order.requestCancel(CANCEL_REQUEST);
+
+    assertErrorCode(() -> order.requestCancel(UUID.randomUUID()),
+        OrderErrorCode.INVALID_ORDER_STATUS_TRANSITION);
+  }
+
+  @Test
+  void 같은_취소_요청_키로_확정하면_취소되고_요청_정보가_지워진다() {
+    Order order = paidOrder();
+    order.requestCancel(CANCEL_REQUEST);
+
+    order.confirmCancel(CANCEL_REQUEST, LATER);
+
+    assertThat(order.getStatus()).isEqualTo(OrderStatus.CANCELED);
+    assertThat(order.getCanceledAt()).isEqualTo(LATER);
+    assertThat(order.getCancelRequestUuid()).isNull();
+    assertThat(order.getStatusBeforeCancel()).isNull();
+    assertThat(order.wasPaid()).isTrue();
+    assertState(order, OrderItemStatus.CANCELED, DeliveryStatus.CANCELED);
+  }
+
+  @Test
+  void 다른_취소_요청_키나_취소_요청이_없는_주문은_확정할_수_없다() {
+    Order requested = newOrder();
+    requested.requestCancel(CANCEL_REQUEST);
+    Order created = newOrder();
+
+    assertErrorCode(() -> requested.confirmCancel(UUID.randomUUID(), LATER),
+        OrderErrorCode.CANCEL_REQUEST_MISMATCH);
+    assertErrorCode(() -> created.confirmCancel(CANCEL_REQUEST, LATER),
+        OrderErrorCode.INVALID_ORDER_STATUS_TRANSITION);
+  }
+
+  @Test
+  void 환불이_실패하면_결제_완료_상태로_돌아간다() {
+    Order order = paidOrder();
+    order.requestCancel(CANCEL_REQUEST);
+
+    order.revertCancelRequest(CANCEL_REQUEST);
+
+    assertThat(order.getStatus()).isEqualTo(OrderStatus.PAID);
+    assertThat(order.getCancelRequestUuid()).isNull();
+    assertState(order, OrderItemStatus.PAID, DeliveryStatus.READY_FOR_SHIPPING);
+  }
+
+  @Test
+  void 결제_실패나_만료는_결제_전_주문을_취소한다() {
+    Order created = newOrder();
+    Order requested = newOrder();
+    requested.requestCancel(CANCEL_REQUEST);
+
+    created.cancelUnpaid(LATER);
+    requested.cancelUnpaid(LATER);
+
+    assertThat(created.getStatus()).isEqualTo(OrderStatus.CANCELED);
+    assertThat(requested.getStatus()).isEqualTo(OrderStatus.CANCELED);
+    assertThat(created.wasPaid()).isFalse();
+  }
+
+  @Test
+  void 결제된_주문은_결제_실패로_취소할_수_없다() {
+    Order order = paidOrder();
+
+    assertErrorCode(() -> order.cancelUnpaid(LATER),
+        OrderErrorCode.INVALID_ORDER_STATUS_TRANSITION);
+  }
+
+  @Test
+  void 결제_전_취소_요청_중에_승인되면_취소_요청을_유지하고_복귀_지점만_결제_완료가_된다() {
+    Order order = newOrder();
+    order.requestCancel(CANCEL_REQUEST);
+
+    order.markPaid(LATER);
+
+    assertThat(order.getStatus()).isEqualTo(OrderStatus.CANCEL_REQUESTED);
+    assertThat(order.getStatusBeforeCancel()).isEqualTo(OrderStatus.PAID);
+    assertThat(order.wasPaid()).isTrue();
+    assertErrorCode(() -> order.cancelUnpaid(LATER),
+        OrderErrorCode.INVALID_ORDER_STATUS_TRANSITION);
+
+    order.revertCancelRequest(CANCEL_REQUEST);
+
+    assertThat(order.getStatus()).isEqualTo(OrderStatus.PAID);
+    assertState(order, OrderItemStatus.PAID, DeliveryStatus.READY_FOR_SHIPPING);
+  }
+
+  private Order newOrder() {
+    return directOrder(shop(3_000L, item(10_000L, 1, 0L)), shop(0L, item(5_000L, 2, 0L)));
+  }
+
+  private Order paidOrder() {
+    Order order = newOrder();
+    order.markPaid(NOW);
+    return order;
+  }
+
+  private void assertState(Order order, OrderItemStatus itemStatus,
+      DeliveryStatus deliveryStatus) {
+    assertThat(order.getShops()).allSatisfy(shop -> {
+      assertThat(shop.getDeliveryStatus()).isEqualTo(deliveryStatus);
+      assertThat(shop.getItems()).extracting(OrderItem::getStatus).containsOnly(itemStatus);
+    });
+  }
+
+  private void assertErrorCode(ThrowingCallable callable, OrderErrorCode errorCode) {
+    assertThatThrownBy(callable)
+        .isInstanceOf(BusinessException.class)
+        .extracting("errorCode")
+        .isEqualTo(errorCode);
+  }
+}

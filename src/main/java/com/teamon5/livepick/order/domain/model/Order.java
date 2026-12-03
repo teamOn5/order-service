@@ -1,6 +1,8 @@
 package com.teamon5.livepick.order.domain.model;
 
 import com.msa.common.core.error.BusinessException;
+import com.teamon5.livepick.order.domain.enums.DeliveryStatus;
+import com.teamon5.livepick.order.domain.enums.OrderItemStatus;
 import com.teamon5.livepick.order.domain.enums.OrderSource;
 import com.teamon5.livepick.order.domain.enums.OrderStatus;
 import com.teamon5.livepick.order.domain.exception.OrderErrorCode;
@@ -25,6 +27,8 @@ public class Order {
   private final String idempotencyKey;
   private final OrderSource orderSource;
   private OrderStatus status;
+  private OrderStatus statusBeforeCancel;
+  private UUID cancelRequestUuid;
   private final long totalRegularAmount;
   private final long totalProductAmount;
   private final long totalDiscountAmount;
@@ -34,6 +38,8 @@ public class Order {
   private final String ordererName;
   private final Receiver receiver;
   private final LocalDateTime orderedAt;
+  private LocalDateTime paidAt;
+  private LocalDateTime canceledAt;
   private final List<OrderShop> shops;
 
   private Order(UUID orderUuid, String orderNumber, UUID accountUuid, String idempotencyKey,
@@ -66,6 +72,82 @@ public class Order {
         orderSource, ordererName, receiver, shops, now);
     order.status = OrderStatus.CREATED;
     return order;
+  }
+
+  // 취소 요청 중에 승인이 먼저 오면 payment가 이어서 환불하므로, 취소 요청 상태를 유지하고 복귀 지점만 PAID로 바꾼다.
+  public void markPaid(LocalDateTime now) {
+    if (status == OrderStatus.CREATED) {
+      status = OrderStatus.PAID;
+      shops.forEach(shop -> shop.changeStatus(OrderItemStatus.PAID,
+          DeliveryStatus.READY_FOR_SHIPPING));
+    } else if (isCancelRequestedFrom(OrderStatus.CREATED)) {
+      statusBeforeCancel = OrderStatus.PAID;
+    } else {
+      throw new BusinessException(OrderErrorCode.INVALID_ORDER_STATUS_TRANSITION);
+    }
+    this.paidAt = Objects.requireNonNull(now);
+  }
+
+  public void requestCancel(UUID cancelRequestUuid) {
+    if (status != OrderStatus.CREATED && status != OrderStatus.PAID) {
+      throw new BusinessException(OrderErrorCode.INVALID_ORDER_STATUS_TRANSITION);
+    }
+    this.statusBeforeCancel = status;
+    this.cancelRequestUuid = Objects.requireNonNull(cancelRequestUuid);
+    this.status = OrderStatus.CANCEL_REQUESTED;
+    shops.forEach(shop -> shop.changeItemStatus(OrderItemStatus.CANCEL_REQUESTED));
+  }
+
+  // 결제 실패·미결제 만료는 취소 요청 없이 오거나, 결제 전 취소 요청과 겹쳐 올 수 있다.
+  public void cancelUnpaid(LocalDateTime now) {
+    if (wasPaid() || (status != OrderStatus.CREATED && status != OrderStatus.CANCEL_REQUESTED)) {
+      throw new BusinessException(OrderErrorCode.INVALID_ORDER_STATUS_TRANSITION);
+    }
+    cancel(now);
+  }
+
+  public void confirmCancel(UUID cancelRequestUuid, LocalDateTime now) {
+    verifyCancelRequest(cancelRequestUuid);
+    cancel(now);
+  }
+
+  public void revertCancelRequest(UUID cancelRequestUuid) {
+    verifyCancelRequest(cancelRequestUuid);
+    boolean paid = statusBeforeCancel == OrderStatus.PAID;
+    shops.forEach(shop -> shop.changeStatus(
+        paid ? OrderItemStatus.PAID : OrderItemStatus.ORDERED,
+        paid ? DeliveryStatus.READY_FOR_SHIPPING : DeliveryStatus.BEFORE_PAYMENT));
+    this.status = statusBeforeCancel;
+    clearCancelRequest();
+  }
+
+  public boolean wasPaid() {
+    return paidAt != null;
+  }
+
+  private void cancel(LocalDateTime now) {
+    shops.forEach(shop -> shop.changeStatus(OrderItemStatus.CANCELED, DeliveryStatus.CANCELED));
+    this.status = OrderStatus.CANCELED;
+    this.canceledAt = Objects.requireNonNull(now);
+    clearCancelRequest();
+  }
+
+  private void verifyCancelRequest(UUID cancelRequestUuid) {
+    if (status != OrderStatus.CANCEL_REQUESTED) {
+      throw new BusinessException(OrderErrorCode.INVALID_ORDER_STATUS_TRANSITION);
+    }
+    if (!this.cancelRequestUuid.equals(cancelRequestUuid)) {
+      throw new BusinessException(OrderErrorCode.CANCEL_REQUEST_MISMATCH);
+    }
+  }
+
+  private boolean isCancelRequestedFrom(OrderStatus before) {
+    return status == OrderStatus.CANCEL_REQUESTED && statusBeforeCancel == before;
+  }
+
+  private void clearCancelRequest() {
+    this.statusBeforeCancel = null;
+    this.cancelRequestUuid = null;
   }
 
   private static void validateIdempotencyKey(String idempotencyKey) {
