@@ -33,7 +33,8 @@ MSA 프로젝트(teamOn5)의 ORDER 서버. Java + Spring Boot, 모듈별 레이�
 - 접속 정보는 환경변수로 받는다: `SPRING_DATASOURCE_*`, `SPRING_DATA_REDIS_*`, `SPRING_KAFKA_BOOTSTRAP_SERVERS`, `EUREKA_CLIENT_SERVICEURL_DEFAULTZONE`
 - 테스트는 `test` 프로필(`src/main/resources/application-test.yaml`)로 외부 인프라 없이 컨텍스트를 띄운다.
 - CI(`.github/workflows/ci.yml`)는 push/PR마다 `./gradlew clean build`를 실행한다.
-- 로컬 개발 환경(`docker-compose-local.yml`, `.env`)과 운영 배포 compose는 O-02, O-03에서 추가한다.
+- 로컬 개발: `.env.example`을 `.env`로 복사하고 `docker compose -f docker-compose-local.yml up -d`로 MySQL·Redis·Kafka를 띄운다. MySQL은 처음 뜰 때 `docs/order_db_ddl.sql`로 테이블을 만든다(DDL을 바꾸면 `down -v`로 볼륨을 지우고 다시 띄운다). 앱은 `spring.config.import`로 루트의 `.env`를 읽는다. `.env`는 커밋하지 않는다.
+- 운영 배포 compose(`docker-compose.prod.yml`)는 O-03에서 추가한다.
 
 ## 기술 스택
 
@@ -54,7 +55,7 @@ MSA 프로젝트(teamOn5)의 ORDER 서버. Java + Spring Boot, 모듈별 레이�
 
 - `order`, `ordercoupon`, `ordercompensation`, `orderevent` 4개 모듈, 각 모듈은 `presentation → application → domain`, 구현은 `infrastructure`
 - `application/port/in`, `application/port/out`을 만들지 않는다. order 모듈을 헥사고날로 전환하지 않는다.
-- `application`·`domain/repository`·`infrastructure/repository` 하위 패키지는 실제 코드를 처음 추가할 때 만든다. 빈 패키지는 `.gitkeep`으로 유지하고, 파일을 추가하면 `.gitkeep`을 지운다.
+- 모듈과 하위 패키지는 실제 코드를 처음 추가하는 이슈에서 만든다. 빈 패키지와 `.gitkeep`을 미리 만들지 않는다.
 
 ## 핵심 규칙 요약
 
