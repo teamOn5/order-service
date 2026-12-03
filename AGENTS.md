@@ -7,10 +7,18 @@
 ## 1. 서비스 등록, 라우팅 및 인프라 규칙
 - **서비스 ID & 포트:** `spring.application.name`은 Gateway 표준 소문자 ID인 **`order-service`**와 일치시킨다. (컨테이너 포트 `8080`, EC2 호스트 매핑 `8083:8080`)
 - **Gateway & Reverse Proxy:**
-  - 라우팅 기준 구조는 [`skill-up-gateway`](https://github.com/TheUNIONGraphix/skill-up-gateway)를 따른다. Gateway는 `/{서비스ID}/**`(여기서는 `/order-service/**`) 요청을 `lb://order-service`로 보내고 `StripPrefix=1`로 서비스 ID를 제거한 뒤 전달한다. 따라서 컨트롤러 `@RequestMapping`에는 `/order-service` prefix를 붙이지 않는다. (예: `/api/v1/orders/**`, `/api/v1/payments/**`, `/internal/orders/**`)
-  - 이 구조에서는 `/order-service/internal/**`도 외부에서 도달할 수 있으므로, Gateway에서 `/*/internal/**` 외부 요청을 차단해야 한다. (Gateway 담당자에게 요청 필요. 차단 전까지 internal 컨트롤러를 외부 공개 API로 간주하지 않는다)
+  - 라우팅은 **live-service·coupon-service와 같은 경로 직접 라우팅**을 따른다. Gateway가 외부 API 경로를 그대로 `lb://order-service`로 보내고 prefix를 제거하지 않는다. 서비스 ID prefix(`/order-service/**`) 라우트는 쓰지 않는다.
+
+    | 구분 | 경로 | Controller 예 |
+    |---|---|---|
+    | 구매자 | `/api/v1/orders/**` | `OrderController` |
+    | 판매자 | `/api/v1/seller/shops/{shopId}/orders/**` | `SellerOrderController` |
+    | 내부(서비스 간) | `/internal/orders/**` | `InternalOrderController` |
+    | 결제 (payment 담당) | `/api/v1/payments/**` | payment 담당 결정 |
+
+  - 내부 API(`/internal/orders/**`)는 Gateway 라우트에 넣지 않으므로 외부에 노출되지 않는다. 내부 API 경로는 live·coupon의 `/internal/v1/**`와 달리 **버전 없이 `/internal/{리소스}/**`** 를 쓴다.
   - `application.yaml`의 `server.forward-headers-strategy: framework`를 유지하고, `OpenApiConfig` 등에서 OpenAPI `servers` URL을 `/`로 강제 덮어쓰지 않는다.
-  - Gateway 통합 Swagger는 Eureka 서비스 목록으로 `/{서비스ID}/v3/api-docs`를 호출하므로, `springdoc.api-docs.path`는 **기본값 `/v3/api-docs`** 를 사용한다. (경로를 바꾸면 통합 문서에서 빠진다)
+  - springdoc api-docs 경로는 live·coupon과 같은 규칙인 **`/api/order-service/v3/api-docs`** 를 쓰고, Gateway에 이 경로 라우트를 추가한다. (현재 `application.yaml`의 `/v3/api-docs`는 O-02에서 변경)
 - **리소스 제한 (EC2 `t3.medium` 4GB RAM 공유):**
   - 컨테이너 메모리 제한 `384MB` 이하, JVM `-Xms128m -Xmx256m -XX:+UseG1GC` 기준으로 동작한다.
   - 실제로 사용하지 않는 무거운 스타터(예: `spring-boot-starter-data-mongodb`)는 `build.gradle`에 남기지 않는다.
@@ -22,16 +30,42 @@
 
 ---
 
-## 2. 아키텍처 & 패키지 구조 (레이어드 아키텍처 고정)
-- `order-service`는 `shop-service`, `notification-service`와 동일하게 **레이어드 아키텍처**를 따른다.
-- **패키지 구조:** `com.teamon5.livepick.{global,order,payment}` 하위에 계층별 패키지를 유지한다.
-  - `controller/` (외부 API + `internal` 컨트롤러)
-  - `service/` (트랜잭션 경계, 유스케이스 오케스트레이션)
-  - `repository/` (Spring Data JPA)
-  - `entity/` (JPA 엔티티, 도메인 상태 전이 메서드)
-  - `dto/` (Request / Response / Internal DTO)
-  - `client/` (FeignClient + Fallback/에러 디코더)
-  - `kafka/` (Outbox Relay Producer / Consumer)
+## 2. 아키텍처 & 패키지 구조 (모듈별 레이어드 아키텍처)
+- order 모듈은 `live-service`, `coupon-service`와 같은 **모듈별 레이어드 아키텍처**를 따른다. 기능을 모듈(최상위 패키지)로 나누고, 각 모듈 안을 `presentation → application → domain` 레이어로 나눈다. 헥사고날(`port/in`, `port/out`)로 만들지 않는다.
+- **모듈 (order 담당 범위):**
+  ```text
+  com.teamon5.livepick
+  ├── order              # 주문 루트: 생성·조회·상태 전이(결제·취소·배송). orders, order_shops, order_items
+  ├── ordercoupon        # 주문 적용 쿠폰과 coupon-service 예약·확정·해제 연동. order_coupons
+  ├── ordercompensation  # 동기 원복 실패 기록과 재시도. order_compensations
+  ├── orderevent         # Outbox 저장·Kafka 릴레이, 수신 이벤트 멱등 처리. order_outbox, order_processed_events
+  └── payment            # payment 담당 소유 (order 작업 범위 밖)
+  ```
+- **payment 모듈 구조:** payment 담당이 **헥사고날 아키텍처**로 개발한다. 아래 모듈 내부 구조와 "헥사고날 금지" 규칙은 order 모듈(`order`, `ordercoupon`, `ordercompensation`, `orderevent`)에만 적용하며, order 작업에서 payment 패키지 구조를 바꾸거나 맞추지 않는다.
+- **모듈 내부 구조:**
+  ```text
+  {모듈}
+  ├── presentation
+  │   ├── controller        # 사용자 / 판매자(Seller…) / 내부(Internal…) Controller 분리
+  │   │   └── docs          # Swagger 문서 인터페이스 ({이름}ControllerDocs)
+  │   └── dto
+  ├── application
+  │   ├── service           # {이름}Service 인터페이스 + {이름}ServiceImpl (트랜잭션 경계)
+  │   ├── facade            # Service 3개 이상 조합 (예: OrderCreateFacade)
+  │   ├── client            # 외부 서비스 포트 (StockClient, CouponClient, ProductClient …)
+  │   └── dto
+  ├── domain
+  │   ├── model             # 엔티티·VO, 상태 전이(markPaid, requestCancel, cancel …)와 금액 불변식
+  │   ├── enums
+  │   ├── exception         # OrderErrorCode 등
+  │   └── repository        # 저장소 인터페이스
+  └── infrastructure
+      ├── repository        # domain/repository 구현체 ({이름}RepositoryImpl)
+      ├── mysql             # JPA Entity, Spring Data 리포지토리, 매퍼
+      ├── client            # FeignClient와 application/client 구현 어댑터
+      └── messaging         # Kafka Producer / Consumer
+  ```
+- **레이어 규칙:** Service는 `domain/repository` 인터페이스에만 의존하고 JPA Entity·Spring Data 리포지토리를 직접 참조하지 않는다. `domain`은 프레임워크에 의존하지 않는다. JPA 연관관계(`@ManyToOne`, `@OneToMany`)를 쓰지 않고 ID로 참조한다. 다른 모듈 데이터는 그 모듈의 Service 인터페이스로만 가져온다. 엔티티는 `@Builder` 없이 정적 팩토리(`create`, 복원 `restore`)로 만든다.
 - **`order` ↔ `payment` 모듈 경계 (담당 개발자 분리):**
   - 한 서비스(`order-service`) 안의 패키지로만 나누지만, 서로 다른 서비스처럼 다룬다.
   - `order`는 `payment`의 `service`·`repository`·`entity`를 import하지 않으며, 그 반대도 마찬가지다. 두 모듈의 테이블을 JPA 연관관계로 묶거나 한 트랜잭션에서 함께 수정하지 않는다.
@@ -110,8 +144,12 @@
 ## 5. Git, 브랜치, PR 및 보안 스캔 규칙
 - **브랜치 전략:** `main`(배포) ← `develop`(통합) ← `feat/#이슈번호-기능명` (또는 `refactor/#...`, `fix/#...`)
   - `main`, `develop` 직접 푸시 및 리뷰어 승인 없는 머지를 금지한다.
-- **이슈 선행 & PR 크기:** 반드시 GitHub 이슈 생성(`title: "[Feat] ..."`, summary + tasks) 후 브랜치를 만들고, PR 1건은 **15~20개 파일 이하, `±300~500`줄 이내**로 유지한다.
-- **커밋 컨벤션:** `<타입>: <한글 설명>` (예: `feat: 주문 생성 및 재고 예약 연동`)
+- **이슈 백로그 & 발행:** 개발 계획과 이슈 초안은 **`docs/development_plan.md`** 에 둔다. GitHub 이슈는 미리 한꺼번에 만들지 않는다.
+  - 개발자가 "O-xx 진행" 등으로 요청할 때 **해당 항목 하나만** 이슈로 발행하고, 발행한 이슈 번호와 상태를 문서 표에 기록한 뒤 작업을 시작한다.
+  - 발행 직전 최신 `develop`·선행 작업(타 팀 요청 ID) 상태를 확인하고, 초안과 달라진 범위는 이슈 본문에 반영한다. 선행이 안 됐으면 `local` 대체 구현으로 갈지 먼저 묻는다.
+  - 이슈 제목은 `{타입} : {한글 설명}`, 본문은 `### summary` / `### changes` / `### background` 형식을 쓴다. (live·coupon과 동일)
+- **PR 크기:** PR 1건은 **변경 파일 20개 이하, 추가+삭제 500줄 이하**로 유지한다. 넘을 것 같으면 구현 전에 알리고 PR stack(`{타입}/#{이슈}-{이름}-{순번}`, 제목 끝 `[n/N]`)으로 나눈다.
+- **커밋 컨벤션:** `{타입} : {한글 메시지} (#{이슈번호})` (예: `feat : 주문 생성 API 추가 (#12)`)
 - **PR 템플릿:** `summary`, `changes`, `background (or etc.)`, `AI 활용 내역` + `Usage` 표, `Closes #이슈번호` 포함.
 - **Notion 동기화:** 매 PR 초안 작성 시 Notion `주문서비스개발` 하위 문서를 최신화하고, 머지 후 코드리뷰 수정 사항은 `order-service 개발 규칙 & PR 코드리뷰 트러블슈팅`에 기록한다.
 - **Snyk 보안 스캔:** 팀 규칙상 Snyk MCP 스캔은 `user-service`/`auth` 전용이므로, `order-service`에서는 사용자가 명시적으로 요청할 때만 실행한다.

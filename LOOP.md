@@ -2,7 +2,7 @@
 
 ## 1. 목적
 
-AI Agent가 LivePick `order-service`의 개발 규칙(`AGENTS.md`)과 레이어드 아키텍처(`Controller → Service → Repository / Entity / Client / Kafka`)를 준수하면서 기능을 분석·구현하고, 빌드·테스트·계약 검증을 반복해 회귀 오류 없는 결과물을 만들도록 한다.
+AI Agent가 LivePick `order-service`의 개발 규칙(`AGENTS.md`)과 모듈별 레이어드 아키텍처(`presentation → application → domain`, 구현은 `infrastructure`)를 준수하면서 기능을 분석·구현하고, 빌드·테스트·계약 검증을 반복해 회귀 오류 없는 결과물을 만들도록 한다.
 
 ---
 
@@ -47,23 +47,24 @@ ApiResponse · ErrorCodeValidator · Outbox/Kafka · 멱등성·권한 검증
 코드를 수정하기 전에 반드시 확인한다.
 * `AGENTS.md`, `LOOP.md`, `README.md`, `build.gradle`, `application.yaml`
 * Notion `주문서비스개발` 하위 설계서·상세 명세서·로드맵
-* 기존 `order`, `payment`, `global` 패키지 코드 및 테스트 코드
+* 기존 `order`, `ordercoupon`, `ordercompensation`, `orderevent` 모듈 코드 및 테스트 코드 (`payment`는 읽기만)
 * 현재 Git 브랜치(`develop` 기준 최신화 여부) 및 이슈 번호
+* `docs/development_plan.md`에서 요청받은 항목(O-xx)의 초안·선행 작업·상태. 이슈가 아직 없으면 그 항목 하나만 발행하고 문서 표에 번호를 기록한다.
 
 규칙:
 1. 기존 코드를 충분히 읽기 전에 새 코드를 작성하지 않는다.
 2. 문서에 정의되지 않은 비즈니스 정책을 추측해 구현하지 않는다. (먼저 질문)
 
 ### STEP 2. PLAN - 구현 계획
-* 대상 파일(수정/신규)을 15~20개 이하, `±300~500`줄 이내로 제한한다.
+* 대상 파일(수정/신규)을 20개 이하, 추가+삭제 500줄 이하로 제한한다. 넘으면 구현 전에 PR stack 분할안을 제시한다.
 * 범위를 벗어나는 불필요한 리팩터링을 섞지 않는다.
 * DB 스키마 변경, PG 계약 변경, CI/CD 수정은 사전 승인을 받는다.
 
 ### STEP 3. DESIGN - 설계 검증
-* `Controller`: 요청 검증(`@Valid`), DTO 변환, 응답 반환만 담당 (비즈니스 로직·금액 계산 금지)
-* `Service`: `@Transactional` 경계, Feign 보상(`reserve`/`release`), `order_outbox` 동시 저장
-* `Entity`: 상태 전이(`cancel`, `markPaid`, `partialCancel` 등)와 불변식 검증 캡슐화
-* `Repository` / `Client` / `Kafka`: 외부 의존성 및 에러 코드 전파
+* `presentation`: Controller는 요청 검증(`@Valid`)·DTO 변환·응답 반환만 (비즈니스 로직·금액 계산 금지), Swagger 어노테이션은 `controller/docs`
+* `application`: Service(`@Transactional` 경계, `order_outbox` 동시 저장), Facade(Service 3개 이상 조합, 외부 호출은 트랜잭션 밖), `client` 포트
+* `domain`: 모델의 상태 전이(`markPaid`, `requestCancel`, `cancel` 등)와 금액 불변식, `repository` 인터페이스 (프레임워크 의존 금지)
+* `infrastructure`: JPA Entity·매퍼·`RepositoryImpl`, Feign 어댑터, Kafka Producer/Consumer, 에러 코드 전파
 
 ### STEP 4. IMPLEMENT - 코드 구현
 * Java 17, Spring Boot 4.0.9, JPA(MySQL `order_db`), Redis, Kafka, OpenFeign, `common-module` 사용
@@ -82,7 +83,7 @@ ApiResponse · ErrorCodeValidator · Outbox/Kafka · 멱등성·권한 검증
 1. **API 계약:** `ApiResponse`, HTTP 상태 코드, `ErrorCodeValidator` 규칙 일치 여부
 2. **예약/결제 정합성:** 15분 TTL, PG `UNKNOWN` 시 자원 해제 금지, 부분 취소/환불 계산 검증
 3. **Outbox / Kafka:** 비즈니스 데이터 변경과 `order_outbox` 저장의 단일 트랜잭션 커밋 및 `common-event` `EventEnvelope` 규격 준수 확인
-4. **라우팅·인증:** 컨트롤러 경로에 `/order-service` prefix가 없는지, 내부 API가 `/internal/**`인지, `X-Account-Id` 기반 소유권 검증이 있는지 확인
+4. **라우팅·인증:** 외부 API가 `/api/v1/orders/**`·`/api/v1/seller/shops/{shopId}/orders/**`인지, 내부 API가 `/internal/orders/**`인지, `X-Account-Id` 기반 소유권 검증이 있는지 확인
 5. **메모리/의존성:** 384MB 컨테이너 제약에 불필요한 스타터·풀 설정이 없는지 확인
 
 ### STEP 7. FIX - 오류 수정 루프
