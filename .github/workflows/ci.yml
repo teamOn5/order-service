@@ -22,7 +22,7 @@ jobs:
 
     env:
       GITHUB_USERNAME: ${{ github.actor }}
-      GITHUB_TOKEN: ${{ secrets.GH_PACKAGES_TOKEN }}
+      GITHUB_TOKEN: ${{ secrets.GH_PACKAGES_TOKEN || secrets.GITHUB_TOKEN }}
 
     steps:
       - name: 1. 코드 체크아웃

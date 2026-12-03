@@ -1,0 +1,55 @@
+package com.teamon5.livepick.order.domain.exception;
+
+import com.msa.common.core.error.ErrorCode;
+import org.springframework.http.HttpStatus;
+
+public enum OrderErrorCode implements ErrorCode {
+
+  INVALID_PRODUCT_SNAPSHOT("ORDER4000", HttpStatus.BAD_REQUEST,
+      "상품명은 1자 이상 200자 이하, 옵션명은 200자, 요약은 255자, 이미지 URL은 1000자 이하여야 합니다."),
+  INVALID_PURCHASE_SOURCE("ORDER4001", HttpStatus.BAD_REQUEST,
+      "라이브·숏폼 구매는 콘텐츠 ID가 필요하고, 상품 페이지 구매는 콘텐츠 정보를 가질 수 없습니다."),
+  INVALID_ORDER_ITEM_PRICE("ORDER4002", HttpStatus.BAD_REQUEST,
+      "판매가는 0 이상이고 정상가 이하여야 합니다."),
+  INVALID_ORDER_ITEM_QUANTITY("ORDER4003", HttpStatus.BAD_REQUEST, "주문 수량은 1 이상이어야 합니다."),
+  INVALID_COUPON_DISCOUNT("ORDER4004", HttpStatus.BAD_REQUEST,
+      "상품별 쿠폰 할인액은 0 이상이고 상품 주문 금액 이하여야 합니다."),
+  INVALID_SHOP_SNAPSHOT("ORDER4005", HttpStatus.BAD_REQUEST,
+      "쇼핑몰명은 1자 이상 100자 이하, 이미지 URL은 1000자, 배송 요청사항은 255자 이하여야 합니다."),
+  INVALID_DELIVERY_FEE("ORDER4006", HttpStatus.BAD_REQUEST, "배송비는 0 이상이어야 합니다."),
+  EMPTY_ORDER_ITEMS("ORDER4007", HttpStatus.BAD_REQUEST, "주문할 상품이 없습니다."),
+  INVALID_ORDERER_INFO("ORDER4008", HttpStatus.BAD_REQUEST,
+      "주문자·수령인 이름은 50자, 연락처는 20자, 우편번호는 10자 이하여야 하고, 주소는 255자, 배송지 별칭은 20자 이하여야 합니다."),
+  INVALID_IDEMPOTENCY_KEY("ORDER4009", HttpStatus.BAD_REQUEST, "Idempotency-Key는 1~100자여야 합니다."),
+  DUPLICATE_ORDER_SHOP("ORDER40010", HttpStatus.BAD_REQUEST, "같은 쇼핑몰이 주문에 중복될 수 없습니다."),
+  INVALID_CART_ITEM("ORDER40011", HttpStatus.BAD_REQUEST,
+      "장바구니 주문은 모든 상품에 장바구니 항목이 있어야 하고, 바로 구매는 장바구니 항목을 가질 수 없습니다."),
+  INVALID_ORDER_AMOUNT("ORDER40012", HttpStatus.BAD_REQUEST, "주문 금액이 허용 범위를 넘었습니다."),
+  INVALID_ORDER_STATUS_TRANSITION("ORDER4090", HttpStatus.CONFLICT, "현재 주문 상태에서 처리할 수 없습니다."),
+  CANCEL_REQUEST_MISMATCH("ORDER4091", HttpStatus.CONFLICT, "진행 중인 취소 요청과 일치하지 않습니다.");
+
+  private final String code;
+  private final HttpStatus httpStatus;
+  private final String message;
+
+  OrderErrorCode(String code, HttpStatus httpStatus, String message) {
+    this.code = code;
+    this.httpStatus = httpStatus;
+    this.message = message;
+  }
+
+  @Override
+  public HttpStatus status() {
+    return httpStatus;
+  }
+
+  @Override
+  public String code() {
+    return code;
+  }
+
+  @Override
+  public String message() {
+    return message;
+  }
+}

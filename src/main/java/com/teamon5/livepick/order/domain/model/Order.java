@@ -1,0 +1,189 @@
+package com.teamon5.livepick.order.domain.model;
+
+import com.msa.common.core.error.BusinessException;
+import com.teamon5.livepick.order.domain.enums.DeliveryStatus;
+import com.teamon5.livepick.order.domain.enums.OrderItemStatus;
+import com.teamon5.livepick.order.domain.enums.OrderSource;
+import com.teamon5.livepick.order.domain.enums.OrderStatus;
+import com.teamon5.livepick.order.domain.exception.OrderErrorCode;
+import java.time.LocalDateTime;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
+import lombok.Getter;
+
+@Getter
+public class Order {
+
+  private static final int MAX_IDEMPOTENCY_KEY_LENGTH = 100;
+  private static final int MAX_ORDERER_NAME_LENGTH = 50;
+
+  private Long id;
+  private final UUID orderUuid;
+  private final String orderNumber;
+  private final UUID accountUuid;
+  private final String idempotencyKey;
+  private final OrderSource orderSource;
+  private OrderStatus status;
+  private OrderStatus statusBeforeCancel;
+  private UUID cancelRequestUuid;
+  private final long totalRegularAmount;
+  private final long totalProductAmount;
+  private final long totalDiscountAmount;
+  private final long totalDeliveryFee;
+  private final long finalPaymentAmount;
+  private long totalRefundedAmount;
+  private final String ordererName;
+  private final Receiver receiver;
+  private final LocalDateTime orderedAt;
+  private LocalDateTime paidAt;
+  private LocalDateTime canceledAt;
+  private final List<OrderShop> shops;
+
+  private Order(UUID orderUuid, String orderNumber, UUID accountUuid, String idempotencyKey,
+      OrderSource orderSource, String ordererName, Receiver receiver, List<OrderShop> shops,
+      LocalDateTime orderedAt) {
+    validateIdempotencyKey(idempotencyKey);
+    validateOrdererName(ordererName);
+    validateShops(shops);
+    validateCartItems(Objects.requireNonNull(orderSource), shops);
+    this.orderUuid = Objects.requireNonNull(orderUuid);
+    this.orderNumber = Objects.requireNonNull(orderNumber);
+    this.accountUuid = Objects.requireNonNull(accountUuid);
+    this.idempotencyKey = idempotencyKey;
+    this.orderSource = orderSource;
+    this.ordererName = ordererName;
+    this.receiver = Objects.requireNonNull(receiver);
+    this.shops = List.copyOf(shops);
+    this.totalRegularAmount = Amounts.sum(this.shops, OrderShop::getRegularAmount);
+    this.totalProductAmount = Amounts.sum(this.shops, OrderShop::getProductAmount);
+    this.totalDiscountAmount = Amounts.sum(this.shops, OrderShop::getDiscountAmount);
+    this.totalDeliveryFee = Amounts.sum(this.shops, OrderShop::getDeliveryFee);
+    this.finalPaymentAmount = Amounts.sum(this.shops, OrderShop::getPaymentAmount);
+    this.orderedAt = Objects.requireNonNull(orderedAt);
+  }
+
+  public static Order create(UUID accountUuid, String idempotencyKey, String orderNumber,
+      OrderSource orderSource, String ordererName, Receiver receiver, List<OrderShop> shops,
+      LocalDateTime now) {
+    Order order = new Order(UUID.randomUUID(), orderNumber, accountUuid, idempotencyKey,
+        orderSource, ordererName, receiver, shops, now);
+    order.status = OrderStatus.CREATED;
+    return order;
+  }
+
+  // 취소 요청 중에 승인이 먼저 오면 payment가 이어서 환불하므로, 취소 요청 상태를 유지하고 복귀 지점만 PAID로 바꾼다.
+  public void markPaid(LocalDateTime now) {
+    if (status == OrderStatus.CREATED) {
+      status = OrderStatus.PAID;
+      shops.forEach(shop -> shop.changeStatus(OrderItemStatus.PAID,
+          DeliveryStatus.READY_FOR_SHIPPING));
+    } else if (isCancelRequestedFrom(OrderStatus.CREATED)) {
+      statusBeforeCancel = OrderStatus.PAID;
+    } else {
+      throw new BusinessException(OrderErrorCode.INVALID_ORDER_STATUS_TRANSITION);
+    }
+    this.paidAt = Objects.requireNonNull(now);
+  }
+
+  public void requestCancel(UUID cancelRequestUuid) {
+    if (status != OrderStatus.CREATED && status != OrderStatus.PAID) {
+      throw new BusinessException(OrderErrorCode.INVALID_ORDER_STATUS_TRANSITION);
+    }
+    this.statusBeforeCancel = status;
+    this.cancelRequestUuid = Objects.requireNonNull(cancelRequestUuid);
+    this.status = OrderStatus.CANCEL_REQUESTED;
+    shops.forEach(shop -> shop.changeItemStatus(OrderItemStatus.CANCEL_REQUESTED));
+  }
+
+  // 결제 실패·미결제 만료는 취소 요청 없이 오거나, 결제 전 취소 요청과 겹쳐 올 수 있다.
+  public void cancelUnpaid(LocalDateTime now) {
+    if (wasPaid() || (status != OrderStatus.CREATED && status != OrderStatus.CANCEL_REQUESTED)) {
+      throw new BusinessException(OrderErrorCode.INVALID_ORDER_STATUS_TRANSITION);
+    }
+    cancel(now);
+  }
+
+  public void confirmCancel(UUID cancelRequestUuid, LocalDateTime now) {
+    verifyCancelRequest(cancelRequestUuid);
+    cancel(now);
+  }
+
+  public void revertCancelRequest(UUID cancelRequestUuid) {
+    verifyCancelRequest(cancelRequestUuid);
+    boolean paid = statusBeforeCancel == OrderStatus.PAID;
+    shops.forEach(shop -> shop.changeStatus(
+        paid ? OrderItemStatus.PAID : OrderItemStatus.ORDERED,
+        paid ? DeliveryStatus.READY_FOR_SHIPPING : DeliveryStatus.BEFORE_PAYMENT));
+    this.status = statusBeforeCancel;
+    clearCancelRequest();
+  }
+
+  public boolean wasPaid() {
+    return paidAt != null;
+  }
+
+  private void cancel(LocalDateTime now) {
+    shops.forEach(shop -> shop.changeStatus(OrderItemStatus.CANCELED, DeliveryStatus.CANCELED));
+    this.status = OrderStatus.CANCELED;
+    this.canceledAt = Objects.requireNonNull(now);
+    clearCancelRequest();
+  }
+
+  private void verifyCancelRequest(UUID cancelRequestUuid) {
+    if (status != OrderStatus.CANCEL_REQUESTED) {
+      throw new BusinessException(OrderErrorCode.INVALID_ORDER_STATUS_TRANSITION);
+    }
+    if (!this.cancelRequestUuid.equals(cancelRequestUuid)) {
+      throw new BusinessException(OrderErrorCode.CANCEL_REQUEST_MISMATCH);
+    }
+  }
+
+  private boolean isCancelRequestedFrom(OrderStatus before) {
+    return status == OrderStatus.CANCEL_REQUESTED && statusBeforeCancel == before;
+  }
+
+  private void clearCancelRequest() {
+    this.statusBeforeCancel = null;
+    this.cancelRequestUuid = null;
+  }
+
+  private static void validateIdempotencyKey(String idempotencyKey) {
+    if (idempotencyKey == null || idempotencyKey.isBlank()
+        || idempotencyKey.length() > MAX_IDEMPOTENCY_KEY_LENGTH) {
+      throw new BusinessException(OrderErrorCode.INVALID_IDEMPOTENCY_KEY);
+    }
+  }
+
+  private static void validateOrdererName(String ordererName) {
+    if (ordererName != null
+        && (ordererName.isBlank() || ordererName.length() > MAX_ORDERER_NAME_LENGTH)) {
+      throw new BusinessException(OrderErrorCode.INVALID_ORDERER_INFO);
+    }
+  }
+
+  private static void validateShops(List<OrderShop> shops) {
+    if (shops == null || shops.isEmpty()) {
+      throw new BusinessException(OrderErrorCode.EMPTY_ORDER_ITEMS);
+    }
+    Set<UUID> shopUuids = new HashSet<>();
+    for (OrderShop shop : shops) {
+      if (!shopUuids.add(shop.getShopUuid())) {
+        throw new BusinessException(OrderErrorCode.DUPLICATE_ORDER_SHOP);
+      }
+    }
+  }
+
+  // 장바구니 주문은 결제 후 장바구니 항목을 지우는 키가 필요하고, 바로 구매에는 지울 항목이 없다.
+  private static void validateCartItems(OrderSource orderSource, List<OrderShop> shops) {
+    boolean requiresCartItem = orderSource == OrderSource.CART;
+    boolean matches = shops.stream()
+        .flatMap(shop -> shop.getItems().stream())
+        .allMatch(item -> (item.getCartItemUuid() != null) == requiresCartItem);
+    if (!matches) {
+      throw new BusinessException(OrderErrorCode.INVALID_CART_ITEM);
+    }
+  }
+}
