@@ -2,6 +2,7 @@ package com.teamon5.livepick.order.domain.model;
 
 import com.msa.common.core.error.BusinessException;
 import com.teamon5.livepick.order.domain.enums.DeliveryStatus;
+import com.teamon5.livepick.order.domain.enums.OrderItemStatus;
 import com.teamon5.livepick.order.domain.exception.OrderErrorCode;
 import java.util.List;
 import java.util.Objects;
@@ -57,6 +58,15 @@ public class OrderShop {
         deliveryFee, deliveryPolicySnapshot, deliveryRequest, items);
     shop.deliveryStatus = DeliveryStatus.BEFORE_PAYMENT;
     return shop;
+  }
+
+  void changeStatus(OrderItemStatus itemStatus, DeliveryStatus deliveryStatus) {
+    items.forEach(item -> item.changeStatus(itemStatus));
+    this.deliveryStatus = Objects.requireNonNull(deliveryStatus);
+  }
+
+  void changeItemStatus(OrderItemStatus itemStatus) {
+    items.forEach(item -> item.changeStatus(itemStatus));
   }
 
   private static void validateSnapshot(String shopName, String shopImageUrl,
