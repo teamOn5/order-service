@@ -109,5 +109,6 @@ PR 하나는 아래 두 조건을 모두 지킨다.
 
 - `docs/**` 브랜치는 push 시 CI가 돌지 않고, PR을 열 때 실행된다.
 - `main`에 push되면 운영 배포가 실행된다. 배포하지 않을 커밋을 `main`에 올릴 때는 메시지에 `[skip ci]`를 붙인다.
-- `deploy-prod.yml`이 복사하는 `docker-compose.prod.yml`은 아직 없다. O-03에서 추가하기 전에는 `main` 배포가 실패한다.
+- 운영 compose는 이 저장소의 `docker-compose.prod.yml`이다. `deploy-prod.yml`이 EC2의 `~/apps/order-service/`에 복사하고, 같은 폴더의 `.env`(서비스 전용, 공용 `~/infra-backend/.env`를 쓰지 않음)에 Secrets 값을 써서 배포한다. 호스트 포트는 `8083`.
+- 개발 서버는 `docker-compose.dev.yml`을 self-hosted 러너에서 띄운다.
 - 워크플로우 수정은 사전 승인을 받는다. 접속 정보는 GitHub Secrets로만 넣는다.
