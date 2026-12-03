@@ -41,6 +41,7 @@ public class Order {
   private LocalDateTime paidAt;
   private LocalDateTime canceledAt;
   private final List<OrderShop> shops;
+  private Long version;
 
   private Order(UUID orderUuid, String orderNumber, UUID accountUuid, String idempotencyKey,
       OrderSource orderSource, String ordererName, Receiver receiver, List<OrderShop> shops,
@@ -71,6 +72,24 @@ public class Order {
     Order order = new Order(UUID.randomUUID(), orderNumber, accountUuid, idempotencyKey,
         orderSource, ordererName, receiver, shops, now);
     order.status = OrderStatus.CREATED;
+    return order;
+  }
+
+  public static Order restore(Long id, UUID orderUuid, String orderNumber, UUID accountUuid,
+      String idempotencyKey, OrderSource orderSource, OrderStatus status,
+      OrderStatus statusBeforeCancel, UUID cancelRequestUuid, long totalRefundedAmount,
+      String ordererName, Receiver receiver, List<OrderShop> shops, LocalDateTime orderedAt,
+      LocalDateTime paidAt, LocalDateTime canceledAt, Long version) {
+    Order order = new Order(orderUuid, orderNumber, accountUuid, idempotencyKey, orderSource,
+        ordererName, receiver, shops, orderedAt);
+    order.id = id;
+    order.status = Objects.requireNonNull(status);
+    order.statusBeforeCancel = statusBeforeCancel;
+    order.cancelRequestUuid = cancelRequestUuid;
+    order.totalRefundedAmount = totalRefundedAmount;
+    order.paidAt = paidAt;
+    order.canceledAt = canceledAt;
+    order.version = version;
     return order;
   }
 

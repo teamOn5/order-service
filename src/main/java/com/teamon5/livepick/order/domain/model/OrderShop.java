@@ -60,6 +60,16 @@ public class OrderShop {
     return shop;
   }
 
+  public static OrderShop restore(Long id, UUID orderShopUuid, UUID shopUuid, String shopName,
+      String shopImageUrl, long deliveryFee, String deliveryPolicySnapshot,
+      String deliveryRequest, DeliveryStatus deliveryStatus, List<OrderItem> items) {
+    OrderShop shop = new OrderShop(orderShopUuid, shopUuid, shopName, shopImageUrl, deliveryFee,
+        deliveryPolicySnapshot, deliveryRequest, items);
+    shop.id = id;
+    shop.deliveryStatus = Objects.requireNonNull(deliveryStatus);
+    return shop;
+  }
+
   void changeStatus(OrderItemStatus itemStatus, DeliveryStatus deliveryStatus) {
     items.forEach(item -> item.changeStatus(itemStatus));
     this.deliveryStatus = Objects.requireNonNull(deliveryStatus);
