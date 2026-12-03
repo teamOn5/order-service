@@ -13,7 +13,18 @@ public enum OrderErrorCode implements ErrorCode {
       "판매가는 0 이상이고 정상가 이하여야 합니다."),
   INVALID_ORDER_ITEM_QUANTITY("ORDER4003", HttpStatus.BAD_REQUEST, "주문 수량은 1 이상이어야 합니다."),
   INVALID_COUPON_DISCOUNT("ORDER4004", HttpStatus.BAD_REQUEST,
-      "상품별 쿠폰 할인액은 0 이상이고 상품 주문 금액 이하여야 합니다.");
+      "상품별 쿠폰 할인액은 0 이상이고 상품 주문 금액 이하여야 합니다."),
+  INVALID_SHOP_SNAPSHOT("ORDER4005", HttpStatus.BAD_REQUEST,
+      "쇼핑몰명은 1자 이상 100자 이하, 이미지 URL은 1000자, 배송 요청사항은 255자 이하여야 합니다."),
+  INVALID_DELIVERY_FEE("ORDER4006", HttpStatus.BAD_REQUEST, "배송비는 0 이상이어야 합니다."),
+  EMPTY_ORDER_ITEMS("ORDER4007", HttpStatus.BAD_REQUEST, "주문할 상품이 없습니다."),
+  INVALID_ORDERER_INFO("ORDER4008", HttpStatus.BAD_REQUEST,
+      "주문자·수령인 이름은 50자, 연락처는 20자, 우편번호는 10자 이하여야 하고, 주소는 255자, 배송지 별칭은 20자 이하여야 합니다."),
+  INVALID_IDEMPOTENCY_KEY("ORDER4009", HttpStatus.BAD_REQUEST, "Idempotency-Key는 1~100자여야 합니다."),
+  DUPLICATE_ORDER_SHOP("ORDER40010", HttpStatus.BAD_REQUEST, "같은 쇼핑몰이 주문에 중복될 수 없습니다."),
+  INVALID_CART_ITEM("ORDER40011", HttpStatus.BAD_REQUEST,
+      "장바구니 주문은 모든 상품에 장바구니 항목이 있어야 하고, 바로 구매는 장바구니 항목을 가질 수 없습니다."),
+  INVALID_ORDER_AMOUNT("ORDER40012", HttpStatus.BAD_REQUEST, "주문 금액이 허용 범위를 넘었습니다.");
 
   private final String code;
   private final HttpStatus httpStatus;
