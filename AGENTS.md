@@ -18,7 +18,7 @@
 
   - 내부 API(`/internal/orders/**`)는 Gateway 라우트에 넣지 않으므로 외부에 노출되지 않는다. 내부 API 경로는 live·coupon의 `/internal/v1/**`와 달리 **버전 없이 `/internal/{리소스}/**`** 를 쓴다.
   - `application.yaml`의 `server.forward-headers-strategy: framework`를 유지하고, `OpenApiConfig` 등에서 OpenAPI `servers` URL을 `/`로 강제 덮어쓰지 않는다.
-  - springdoc api-docs 경로는 live·coupon과 같은 규칙인 **`/api/order-service/v3/api-docs`** 를 쓰고, Gateway에 이 경로 라우트를 추가한다. (현재 `application.yaml`의 `/v3/api-docs`는 O-02에서 변경)
+  - springdoc api-docs 경로는 **`/api/order/v3/api-docs`** 를 쓴다. Gateway 통합 Swagger(`GatewayServiceCatalog`)가 이 경로로 order-service 문서를 가져온다.
 - **리소스 제한 (EC2 `t3.medium` 4GB RAM 공유):**
   - 컨테이너 메모리 제한 `384MB` 이하, JVM `-Xms128m -Xmx256m -XX:+UseG1GC` 기준으로 동작한다.
   - 실제로 사용하지 않는 무거운 스타터(예: `spring-boot-starter-data-mongodb`)는 `build.gradle`에 남기지 않는다.

@@ -54,6 +54,6 @@ management:
 
 springdoc:
   api-docs:
-    path: /api/order-service/v3/api-docs
+    path: /api/order/v3/api-docs
   swagger-ui:
     path: /swagger-ui.html

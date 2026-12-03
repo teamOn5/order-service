@@ -5,7 +5,7 @@
 - RESTful로 설계하고, 리소스 이름은 복수형 명사를 쓴다. JSON 필드는 camelCase다.
 - 응답은 `ApiResponses`로 만든 `ResponseEntity<ApiResponse<T>>`를 반환한다. 그래야 HTTP 상태 코드와 body의 `status`가 일치한다.
 - 페이지네이션: 페이지 번호는 0부터, 기본 크기는 20. `PageConstants`를 쓰고 `PageResult`/`CursorResult`로 반환한다.
-- springdoc api-docs 경로: `/api/order-service/v3/api-docs`
+- springdoc api-docs 경로: `/api/order/v3/api-docs`
 
 ### 경로 규칙
 
