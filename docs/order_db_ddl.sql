@@ -61,6 +61,7 @@ CREATE TABLE orders (
     paid_at               DATETIME(6)  NULL,
     canceled_at           DATETIME(6)  NULL,
     completed_at          DATETIME(6)  NULL,
+    version               BIGINT       NOT NULL DEFAULT 0 COMMENT '낙관적 락. 결제 이벤트 처리와 취소 요청의 동시 상태 변경 방지',
     created_at            DATETIME(6)  NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     updated_at            DATETIME(6)  NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
     PRIMARY KEY (id),
