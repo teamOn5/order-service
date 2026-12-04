@@ -2,7 +2,10 @@ package com.teamon5.livepick.order.application.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.teamon5.livepick.order.domain.enums.DeliveryStatus;
+import com.teamon5.livepick.order.domain.enums.OrderItemStatus;
 import com.teamon5.livepick.order.domain.enums.OrderSource;
+import com.teamon5.livepick.order.domain.enums.OrderStatus;
 import com.teamon5.livepick.order.domain.enums.PurchaseChannel;
 import com.teamon5.livepick.order.domain.model.Order;
 import com.teamon5.livepick.order.domain.model.OrderItem;
@@ -11,9 +14,12 @@ import com.teamon5.livepick.order.domain.model.ProductSnapshot;
 import com.teamon5.livepick.order.domain.model.PurchaseSource;
 import com.teamon5.livepick.order.domain.model.Receiver;
 import com.teamon5.livepick.ordercoupon.application.dto.CouponDiscount;
+import com.teamon5.livepick.ordercoupon.application.dto.OrderCouponInfo;
 import com.teamon5.livepick.orderevent.application.dto.AppliedCoupon;
+import com.teamon5.livepick.orderevent.application.dto.OrderCanceledEvent;
 import com.teamon5.livepick.orderevent.application.dto.OrderCreatedEvent;
 import com.teamon5.livepick.orderevent.application.dto.OrderItemLine;
+import com.teamon5.livepick.orderevent.application.dto.OrderPaidEvent;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
@@ -21,7 +27,9 @@ import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
-class OrderCreatedEventsTest {
+class OrderEventPayloadsTest {
+
+  private static final UUID SHOP_UUID = UUID.randomUUID();
 
   private static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 4, 10, 0);
   private static final Receiver RECEIVER = new Receiver("홍길동", "010-1234-5678", "06236",
@@ -39,7 +47,7 @@ class OrderCreatedEventsTest {
         List.of(knit));
     Order order = order(OrderSource.CART, shop);
 
-    OrderCreatedEvent event = OrderCreatedEvents.from(order, Map.of());
+    OrderCreatedEvent event = OrderEventPayloads.created(order, Map.of());
 
     assertThat(event.orderUuid()).isEqualTo(order.getOrderUuid().toString());
     assertThat(event.orderNumber()).isEqualTo(order.getOrderNumber());
@@ -62,7 +70,7 @@ class OrderCreatedEventsTest {
   void 옵션_콘텐츠_장바구니가_없으면_null로_둔다() {
     Order order = order(OrderSource.DIRECT, shop(item("머그")));
 
-    OrderItemLine line = OrderCreatedEvents.from(order, Map.of()).items().get(0);
+    OrderItemLine line = OrderEventPayloads.created(order, Map.of()).items().get(0);
 
     assertThat(line.optionCombinationUuid()).isNull();
     assertThat(line.sourceContentUuid()).isNull();
@@ -75,7 +83,7 @@ class OrderCreatedEventsTest {
     Order order = order(OrderSource.DIRECT, shop(item("울 니트"), item("머그")),
         shop(item("양말")));
 
-    assertThat(OrderCreatedEvents.orderName(order)).isEqualTo("울 니트 외 2건");
+    assertThat(OrderEventPayloads.orderName(order)).isEqualTo("울 니트 외 2건");
   }
 
   @Test
@@ -86,12 +94,71 @@ class OrderCreatedEventsTest {
         "1천원 할인", null, "FIXED", 1_000L, null, null, 0L, 1_000L);
     Order order = order(OrderSource.DIRECT, withCoupon, withoutCoupon);
 
-    OrderCreatedEvent event = OrderCreatedEvents.from(order,
+    OrderCreatedEvent event = OrderEventPayloads.created(order,
         Map.of(withCoupon.getOrderShopUuid(), discount));
 
     assertThat(event.coupons()).containsExactly(new AppliedCoupon(
         discount.userCouponUuid().toString(), discount.couponUuid().toString(),
         withCoupon.getShopUuid().toString(), 1_000L));
+  }
+
+  @Test
+  void 결제_완료_이벤트에_결제_정보와_저장된_적용_쿠폰을_담는다() {
+    Order order = storedOrder(OrderStatus.PAID, NOW.plusMinutes(1), null);
+    UUID paymentUuid = UUID.randomUUID();
+    OrderCouponInfo shopCoupon = couponInfo(20L, 1_000L);
+    OrderCouponInfo platformCoupon = couponInfo(null, 500L);
+
+    OrderPaidEvent event = OrderEventPayloads.paid(order, paymentUuid,
+        List.of(shopCoupon, platformCoupon));
+
+    assertThat(event.orderUuid()).isEqualTo(order.getOrderUuid().toString());
+    assertThat(event.paymentUuid()).isEqualTo(paymentUuid.toString());
+    assertThat(event.paidAmount()).isEqualTo(order.getFinalPaymentAmount());
+    assertThat(event.paidAt())
+        .isEqualTo(NOW.plusMinutes(1).atZone(ZoneId.systemDefault()).toInstant());
+    assertThat(event.items()).hasSize(1);
+    assertThat(event.coupons()).containsExactly(
+        new AppliedCoupon(shopCoupon.issuedCouponUuid().toString(),
+            shopCoupon.couponUuid().toString(), SHOP_UUID.toString(), 1_000L),
+        new AppliedCoupon(platformCoupon.issuedCouponUuid().toString(),
+            platformCoupon.couponUuid().toString(), null, 500L));
+  }
+
+  @Test
+  void 결제_실패_취소는_전체_상품과_쿠폰을_되돌리고_환불액은_0이다() {
+    Order order = storedOrder(OrderStatus.CANCELED, null, NOW.plusMinutes(2));
+    OrderCouponInfo coupon = couponInfo(20L, 1_000L);
+
+    OrderCanceledEvent event = OrderEventPayloads.paymentFailed(order, List.of(coupon));
+
+    assertThat(event.cancelType()).isEqualTo("FULL");
+    assertThat(event.wasPaid()).isFalse();
+    assertThat(event.refundedAmount()).isZero();
+    assertThat(event.reason()).isEqualTo("PAYMENT_FAILED");
+    assertThat(event.cancelRequestUuid()).isNull();
+    assertThat(event.canceledItems()).hasSize(1);
+    assertThat(event.restoredCoupons()).extracting(AppliedCoupon::issuedCouponUuid)
+        .containsExactly(coupon.issuedCouponUuid().toString());
+    assertThat(event.canceledAt())
+        .isEqualTo(NOW.plusMinutes(2).atZone(ZoneId.systemDefault()).toInstant());
+  }
+
+  private static Order storedOrder(OrderStatus status, LocalDateTime paidAt,
+      LocalDateTime canceledAt) {
+    OrderItem item = OrderItem.restore(30L, UUID.randomUUID(), UUID.randomUUID(), null, null,
+        PurchaseSource.productPage(), new ProductSnapshot("머그", null, null, null), 10_000L,
+        10_000L, 1, 1_000L, OrderItemStatus.ORDERED);
+    OrderShop shop = OrderShop.restore(20L, UUID.randomUUID(), SHOP_UUID, "쇼핑몰", null, 0L,
+        null, null, DeliveryStatus.BEFORE_PAYMENT, List.of(item));
+    return Order.restore(10L, UUID.randomUUID(), "ORD1", UUID.randomUUID(), "idem",
+        OrderSource.DIRECT, status, null, null, 0L, null, RECEIVER, List.of(shop), NOW, paidAt,
+        canceledAt, 0L);
+  }
+
+  private static OrderCouponInfo couponInfo(Long orderShopId, long discountAmount) {
+    return new OrderCouponInfo(orderShopId, "쿠폰", "SELLER", "FIXED", discountAmount, null,
+        null, 0L, discountAmount, "RESERVED", UUID.randomUUID(), UUID.randomUUID());
   }
 
   private static Order order(OrderSource source, OrderShop... shops) {

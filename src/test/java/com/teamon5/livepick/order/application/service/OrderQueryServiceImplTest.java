@@ -92,9 +92,9 @@ class OrderQueryServiceImplTest {
     given(orderRepository.findByOrderUuid(order.getOrderUuid())).willReturn(Optional.of(order));
     given(orderCouponQueryService.getCoupons(order.getId())).willReturn(List.of(
         new OrderCouponInfo(shop.getId(), "쇼핑몰 쿠폰", "SELLER", "FIXED", 500L, null, null,
-            0L, 500L, "RESERVED"),
+            0L, 500L, "RESERVED", UUID.randomUUID(), UUID.randomUUID()),
         new OrderCouponInfo(null, "전체 쿠폰", "PLATFORM", "PERCENT", null, RATE, 1_000L,
-            3_000L, 300L, "RESERVED")));
+            3_000L, 300L, "RESERVED", UUID.randomUUID(), UUID.randomUUID())));
 
     OrderDetail detail = orderQueryService.getMyOrder(ACCOUNT, order.getOrderUuid());
 

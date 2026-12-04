@@ -36,7 +36,7 @@ public class OrderCommandServiceImpl implements OrderCommandService {
         .map(shop -> new OrderCouponCommand(shop.getId(),
             couponsByOrderShop.get(shop.getOrderShopUuid())))
         .toList());
-    orderEventPublishService.publish(OrderCreatedEvents.from(saved, couponsByOrderShop));
+    orderEventPublishService.publish(OrderEventPayloads.created(saved, couponsByOrderShop));
     return saved;
   }
 }
