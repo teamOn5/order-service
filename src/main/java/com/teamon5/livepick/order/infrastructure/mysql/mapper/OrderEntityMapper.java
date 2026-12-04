@@ -8,9 +8,11 @@ import com.teamon5.livepick.order.domain.model.OrderShop;
 import com.teamon5.livepick.order.domain.model.ProductSnapshot;
 import com.teamon5.livepick.order.domain.model.PurchaseSource;
 import com.teamon5.livepick.order.domain.model.Receiver;
+import com.teamon5.livepick.order.domain.model.SellerOrder;
 import com.teamon5.livepick.order.infrastructure.mysql.entity.OrderEntity;
 import com.teamon5.livepick.order.infrastructure.mysql.entity.OrderItemEntity;
 import com.teamon5.livepick.order.infrastructure.mysql.entity.OrderShopEntity;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
@@ -32,12 +34,12 @@ public final class OrderEntityMapper {
         order.getOrderedAt(), order.getPaidAt(), order.getCanceledAt(), order.getVersion());
   }
 
-  public static OrderShopEntity toEntity(OrderShop shop, Long orderId) {
+  public static OrderShopEntity toEntity(OrderShop shop, Long orderId, LocalDateTime orderedAt) {
     return new OrderShopEntity(shop.getId(), shop.getOrderShopUuid(), orderId,
         shop.getShopUuid(), shop.getShopName(), shop.getShopImageUrl(), shop.getRegularAmount(),
         shop.getProductAmount(), shop.getDiscountAmount(), shop.getDeliveryFee(),
         shop.getPaymentAmount(), shop.getDeliveryPolicySnapshot(), shop.getDeliveryRequest(),
-        shop.getDeliveryStatus());
+        shop.getDeliveryStatus(), orderedAt);
   }
 
   public static OrderItemEntity toEntity(OrderItem item, Long orderShopId) {
@@ -55,17 +57,26 @@ public final class OrderEntityMapper {
       List<OrderItemEntity> items) {
     Map<Long, List<OrderItemEntity>> itemsByShop =
         items.stream().collect(groupingBy(OrderItemEntity::getOrderShopId));
-    Receiver receiver = new Receiver(entity.getReceiverName(), entity.getReceiverPhone(),
-        entity.getZipCode(), entity.getAddress(), entity.getAddressDetail(),
-        entity.getAddressAlias(), entity.getSourceAddressUuid());
     return Order.restore(entity.getId(), entity.getOrderUuid(), entity.getOrderNumber(),
         entity.getAccountUuid(), entity.getIdempotencyKey(), entity.getOrderSource(),
         entity.getStatus(), entity.getStatusBeforeCancel(), entity.getCancelRequestUuid(),
-        entity.getTotalRefundedAmount(), entity.getOrdererName(), receiver,
+        entity.getTotalRefundedAmount(), entity.getOrdererName(), toReceiver(entity),
         shops.stream()
             .map(shop -> toDomain(shop, itemsByShop.getOrDefault(shop.getId(), List.of())))
             .toList(),
         entity.getOrderedAt(), entity.getPaidAt(), entity.getCanceledAt(), entity.getVersion());
+  }
+
+  public static SellerOrder toSellerOrder(OrderEntity order, OrderShopEntity shop,
+      List<OrderItemEntity> items) {
+    return new SellerOrder(order.getOrderUuid(), order.getOrderNumber(), order.getStatus(),
+        toReceiver(order), order.getOrderedAt(), order.getPaidAt(), toDomain(shop, items));
+  }
+
+  private static Receiver toReceiver(OrderEntity entity) {
+    return new Receiver(entity.getReceiverName(), entity.getReceiverPhone(),
+        entity.getZipCode(), entity.getAddress(), entity.getAddressDetail(),
+        entity.getAddressAlias(), entity.getSourceAddressUuid());
   }
 
   private static OrderShop toDomain(OrderShopEntity entity, List<OrderItemEntity> items) {

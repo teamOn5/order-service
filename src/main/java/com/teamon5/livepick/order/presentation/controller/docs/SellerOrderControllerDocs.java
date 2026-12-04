@@ -1,0 +1,49 @@
+package com.teamon5.livepick.order.presentation.controller.docs;
+
+import com.msa.common.core.page.PageResult;
+import com.msa.common.web.response.ApiResponse;
+import com.teamon5.livepick.order.presentation.dto.SellerOrderDetailResponse;
+import com.teamon5.livepick.order.presentation.dto.SellerOrderSearchRequest;
+import com.teamon5.livepick.order.presentation.dto.SellerOrderSummaryResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import java.util.UUID;
+import org.springdoc.core.annotations.ParameterObject;
+import org.springframework.http.ResponseEntity;
+
+@Tag(name = "판매자 주문", description = "판매자 쇼핑몰 주문 조회 API")
+public interface SellerOrderControllerDocs {
+
+  @Operation(summary = "쇼핑몰 주문 목록",
+      description = "쇼핑몰의 결제된 주문을 쇼핑몰 주문 단위로 최신순 조회한다."
+          + " 결제 전 주문은 제외하고, 주문 상태·배송 상태·주문일(from~to, 양 끝 포함)로 거를 수 있다.")
+  @ApiResponses({
+      @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200",
+          description = "조회 성공"),
+      @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400",
+          description = "시작일이 종료일보다 늦음(ORDER40013) 또는 페이지 값 오류"),
+      @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401",
+          description = "로그인 필요(COMMON4010)")
+  })
+  ResponseEntity<ApiResponse<PageResult<SellerOrderSummaryResponse>>> getShopOrders(
+      @Parameter(description = "로그인 계정 ID (Gateway가 전달)") UUID accountId,
+      @Parameter(description = "쇼핑몰 ID") UUID shopId,
+      @ParameterObject SellerOrderSearchRequest request);
+
+  @Operation(summary = "쇼핑몰 주문 상세",
+      description = "쇼핑몰 주문의 금액, 상품, 배송 정보(수령인·주소·요청사항)를 조회한다.")
+  @ApiResponses({
+      @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200",
+          description = "조회 성공"),
+      @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401",
+          description = "로그인 필요(COMMON4010)"),
+      @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404",
+          description = "없거나 다른 쇼핑몰의 주문이거나 결제 전 주문(ORDER4040)")
+  })
+  ResponseEntity<ApiResponse<SellerOrderDetailResponse>> getShopOrder(
+      @Parameter(description = "로그인 계정 ID (Gateway가 전달)") UUID accountId,
+      @Parameter(description = "쇼핑몰 ID") UUID shopId,
+      @Parameter(description = "쇼핑몰 주문 ID") UUID orderShopId);
+}

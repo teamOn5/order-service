@@ -5,6 +5,7 @@ import com.msa.common.core.error.CommonErrorCode;
 import com.msa.common.core.page.PageResult;
 import com.teamon5.livepick.order.application.dto.AppliedCoupon;
 import com.teamon5.livepick.order.application.dto.OrderDetail;
+import com.teamon5.livepick.order.application.dto.OrderPeriod;
 import com.teamon5.livepick.order.domain.enums.OrderStatus;
 import com.teamon5.livepick.order.domain.exception.OrderErrorCode;
 import com.teamon5.livepick.order.domain.model.Order;
@@ -13,7 +14,6 @@ import com.teamon5.livepick.order.domain.repository.OrderRepository;
 import com.teamon5.livepick.ordercoupon.application.dto.OrderCouponInfo;
 import com.teamon5.livepick.ordercoupon.application.service.OrderCouponQueryService;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -34,10 +34,8 @@ public class OrderQueryServiceImpl implements OrderQueryService {
   public PageResult<Order> getMyOrders(UUID accountUuid, OrderStatus status, LocalDate from,
       LocalDate to, int page, int size) {
     requireAccount(accountUuid);
-    if (from != null && to != null && from.isAfter(to)) {
-      throw new BusinessException(OrderErrorCode.INVALID_ORDER_SEARCH_PERIOD);
-    }
-    return orderRepository.findAllByAccount(accountUuid, status, startOf(from), endOf(to),
+    OrderPeriod period = OrderPeriod.of(from, to);
+    return orderRepository.findAllByAccount(accountUuid, status, period.from(), period.to(),
         page, size);
   }
 
@@ -73,13 +71,5 @@ public class OrderQueryServiceImpl implements OrderQueryService {
     if (accountUuid == null) {
       throw new BusinessException(CommonErrorCode.UNAUTHORIZED);
     }
-  }
-
-  private static LocalDateTime startOf(LocalDate from) {
-    return from == null ? null : from.atStartOfDay();
-  }
-
-  private static LocalDateTime endOf(LocalDate to) {
-    return to == null ? null : to.plusDays(1).atStartOfDay();
   }
 }
