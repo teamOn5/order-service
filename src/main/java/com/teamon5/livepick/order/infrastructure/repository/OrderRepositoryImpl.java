@@ -1,5 +1,9 @@
 package com.teamon5.livepick.order.infrastructure.repository;
 
+import static java.util.stream.Collectors.groupingBy;
+
+import com.msa.common.core.page.PageResult;
+import com.teamon5.livepick.order.domain.enums.OrderStatus;
 import com.teamon5.livepick.order.domain.model.Order;
 import com.teamon5.livepick.order.domain.model.OrderShop;
 import com.teamon5.livepick.order.domain.repository.OrderRepository;
@@ -10,16 +14,24 @@ import com.teamon5.livepick.order.infrastructure.mysql.mapper.OrderEntityMapper;
 import com.teamon5.livepick.order.infrastructure.mysql.repository.OrderItemJpaRepository;
 import com.teamon5.livepick.order.infrastructure.mysql.repository.OrderJpaRepository;
 import com.teamon5.livepick.order.infrastructure.mysql.repository.OrderShopJpaRepository;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Repository;
 
 @Repository
 @RequiredArgsConstructor
 public class OrderRepositoryImpl implements OrderRepository {
+
+  private static final Sort LATEST_FIRST =
+      Sort.by(Sort.Direction.DESC, "orderedAt").and(Sort.by(Sort.Direction.DESC, "id"));
 
   private final OrderJpaRepository orderJpaRepository;
   private final OrderShopJpaRepository orderShopJpaRepository;
@@ -45,14 +57,33 @@ public class OrderRepositoryImpl implements OrderRepository {
 
   @Override
   public Optional<Order> findByOrderUuid(UUID orderUuid) {
-    return orderJpaRepository.findByOrderUuid(orderUuid).map(this::load);
+    return orderJpaRepository.findByOrderUuid(orderUuid)
+        .flatMap(order -> loadAll(List.of(order)).stream().findFirst());
   }
 
-  private Order load(OrderEntity order) {
-    List<OrderShopEntity> shops =
-        orderShopJpaRepository.findAllByOrderIdOrderByIdAsc(order.getId());
-    List<OrderItemEntity> items = orderItemJpaRepository.findAllByOrderShopIdInOrderByIdAsc(
-        shops.stream().map(OrderShopEntity::getId).toList());
-    return OrderEntityMapper.toDomain(order, shops, items);
+  @Override
+  public PageResult<Order> findAllByAccount(UUID accountUuid, OrderStatus status,
+      LocalDateTime orderedFrom, LocalDateTime orderedTo, int page, int size) {
+    Page<OrderEntity> orders = orderJpaRepository.searchByAccount(accountUuid, status,
+        orderedFrom, orderedTo, PageRequest.of(page, size, LATEST_FIRST));
+    return PageResult.of(loadAll(orders.getContent()), page, size, orders.getTotalElements());
+  }
+
+  // 주문 수와 관계없이 쇼핑몰·상품을 각각 한 번의 IN 조회로 읽어 주문별로 묶는다.
+  private List<Order> loadAll(List<OrderEntity> orders) {
+    if (orders.isEmpty()) {
+      return List.of();
+    }
+    List<OrderShopEntity> shops = orderShopJpaRepository.findAllByOrderIdInOrderByIdAsc(
+        orders.stream().map(OrderEntity::getId).toList());
+    List<OrderItemEntity> items = shops.isEmpty() ? List.of()
+        : orderItemJpaRepository.findAllByOrderShopIdInOrderByIdAsc(
+            shops.stream().map(OrderShopEntity::getId).toList());
+    Map<Long, List<OrderShopEntity>> shopsByOrder =
+        shops.stream().collect(groupingBy(OrderShopEntity::getOrderId));
+    return orders.stream()
+        .map(order -> OrderEntityMapper.toDomain(order,
+            shopsByOrder.getOrDefault(order.getId(), List.of()), items))
+        .toList();
   }
 }
