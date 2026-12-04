@@ -188,6 +188,15 @@ class OrderCreateFacadeTest {
   }
 
   @Test
+  void 멱등키가_없거나_100자를_넘으면_외부_호출_전에_거절한다() {
+    assertErrorCode(() -> facade.create(ACCOUNT, null, command(null, item(MUG, 1))),
+        OrderErrorCode.INVALID_IDEMPOTENCY_KEY);
+    assertErrorCode(() -> facade.create(ACCOUNT, "k".repeat(101), command(null, item(MUG, 1))),
+        OrderErrorCode.INVALID_IDEMPOTENCY_KEY);
+    verifyNoInteractions(addressClient, productClient, orderReservationService);
+  }
+
+  @Test
   void 배송지가_없으면_예약_전에_거절한다() {
     given(addressClient.findDefaultAddress(ACCOUNT)).willReturn(Optional.empty());
 

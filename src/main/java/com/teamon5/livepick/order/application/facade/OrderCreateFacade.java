@@ -57,6 +57,7 @@ public class OrderCreateFacade {
   public OrderCreateResult create(UUID accountUuid, String idempotencyKey,
       OrderCreateCommand command) {
     requireAccount(accountUuid);
+    Order.validateIdempotencyKey(idempotencyKey);
     Optional<Order> existing =
         orderCommandService.findByIdempotencyKey(accountUuid, idempotencyKey);
     if (existing.isPresent()) {

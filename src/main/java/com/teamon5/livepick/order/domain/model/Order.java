@@ -180,7 +180,8 @@ public class Order {
     this.cancelRequestUuid = null;
   }
 
-  private static void validateIdempotencyKey(String idempotencyKey) {
+  // 주문 생성은 외부 조회·예약 전에 키부터 확인하므로 공개한다.
+  public static void validateIdempotencyKey(String idempotencyKey) {
     if (idempotencyKey == null || idempotencyKey.isBlank()
         || idempotencyKey.length() > MAX_IDEMPOTENCY_KEY_LENGTH) {
       throw new BusinessException(OrderErrorCode.INVALID_IDEMPOTENCY_KEY);
