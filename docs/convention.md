@@ -69,6 +69,7 @@ Gateway는 아래 경로를 prefix 제거 없이 그대로 order-service로 보�
   - 이름: `OrderErrorCode`, `OrderCouponErrorCode`, `OrderCompensationErrorCode`, `OrderEventErrorCode`
   - 상수명: 대문자 SNAKE_CASE
   - 코드: `ORDER` + HTTP 상태 3자리 + 순번 1자리. 예: `ORDER4040`(NOT_FOUND), `ORDER4090`(CONFLICT)
+  - 모듈별 enum이 모두 `ORDER` 접두어를 쓰므로 순번 대역을 나눈다: `order` 0~19, `ordercoupon` 20~29, `ordercompensation` 30~39, `orderevent` 40~49. 예: `ORDER40020`, `ORDER40930`
   - 코드는 order 모듈 전체에서 중복되지 않게 이어 쓴다. payment 모듈은 `PAYMENT` 접두사를 쓴다.
   - 테스트에서 `ErrorCodeValidator.validate(OrderErrorCode.values())`로 검증한다.
 - `detail`은 로그용이다. 사용자 응답에는 `errorCode.message()`가 쓰인다.
@@ -96,7 +97,8 @@ Gateway는 아래 경로를 prefix 제거 없이 그대로 order-service로 보�
   - 상태 변경과 같은 트랜잭션에서 `EventEnvelope.of(payload)`를 `EventJson.toJson`으로 바꿔 `order_outbox`에 저장한다. 서비스 코드에서 `KafkaTemplate`을 직접 호출하지 않는다.
   - 릴레이 스케줄러가 미발행 건을 저장 순서대로 보내고 발행 표시를 한다. 보내는 값은 저장된 JSON 그대로, key는 `aggregate_uuid`다.
 - 수신
-  - `EventJson.readEventId`로 `order_processed_events`를 먼저 확인하고, 처리한 이벤트는 같은 트랜잭션에서 기록한다.
+  - 수신 트랜잭션 처음에 `EventJson.readEventId`로 읽은 id를 `ProcessedEventRepository.markProcessed`(`INSERT IGNORE`)로 선점한다. `false`면 이미 처리했거나 다른 트랜잭션이 처리 중이므로 건너뛴다. 동시에 들어온 두 번째 처리는 첫 트랜잭션이 끝날 때까지 기다리고, 첫 처리가 롤백되면 두 번째가 처리한다.
+  - Outbox 발행 실패와 보상 실패는 지수 백오프(10초부터 2배, 상한 10분)로 다시 시도하고, 10번 실패하면 `FAILED`/`GAVE_UP`으로 남겨 운영자가 확인한다.
   - `EventJson.readEventType`으로 분기하고 필요한 이벤트만 `fromJson`으로 연다. 모르는 eventType은 무시한다.
   - 상태 전이가 허용되지 않는 이벤트(이미 취소된 주문의 승인 등)는 로그를 남기고 처리 완료로 기록한다.
 - Producer, Consumer, 릴레이는 `orderevent/infrastructure/messaging`에 둔다.
