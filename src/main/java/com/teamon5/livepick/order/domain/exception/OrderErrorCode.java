@@ -25,6 +25,9 @@ public enum OrderErrorCode implements ErrorCode {
   INVALID_CART_ITEM("ORDER40011", HttpStatus.BAD_REQUEST,
       "장바구니 주문은 모든 상품에 장바구니 항목이 있어야 하고, 바로 구매는 장바구니 항목을 가질 수 없습니다."),
   INVALID_ORDER_AMOUNT("ORDER40012", HttpStatus.BAD_REQUEST, "주문 금액이 허용 범위를 넘었습니다."),
+  INVALID_ORDER_SEARCH_PERIOD("ORDER40013", HttpStatus.BAD_REQUEST,
+      "조회 시작일은 종료일보다 늦을 수 없습니다."),
+  ORDER_NOT_FOUND("ORDER4040", HttpStatus.NOT_FOUND, "주문을 찾을 수 없습니다."),
   INVALID_ORDER_STATUS_TRANSITION("ORDER4090", HttpStatus.CONFLICT, "현재 주문 상태에서 처리할 수 없습니다."),
   CANCEL_REQUEST_MISMATCH("ORDER4091", HttpStatus.CONFLICT, "진행 중인 취소 요청과 일치하지 않습니다.");
 
