@@ -2,6 +2,8 @@ package com.teamon5.livepick.order.presentation.controller.docs;
 
 import com.msa.common.core.page.PageResult;
 import com.msa.common.web.response.ApiResponse;
+import com.teamon5.livepick.order.presentation.dto.OrderCreateRequest;
+import com.teamon5.livepick.order.presentation.dto.OrderCreateResponse;
 import com.teamon5.livepick.order.presentation.dto.OrderDetailResponse;
 import com.teamon5.livepick.order.presentation.dto.OrderSearchRequest;
 import com.teamon5.livepick.order.presentation.dto.OrderSummaryResponse;
@@ -13,8 +15,35 @@ import java.util.UUID;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.http.ResponseEntity;
 
-@Tag(name = "주문", description = "구매자 주문 조회 API")
+@Tag(name = "주문", description = "구매자 주문 생성·조회 API")
 public interface OrderControllerDocs {
+
+  @Operation(summary = "주문 생성",
+      description = "장바구니·바로구매 주문을 만든다. 금액은 서버가 상품·쇼핑몰·쿠폰 조회 결과로 계산하고,"
+          + " 재고와 쿠폰을 예약한 뒤 결제 전(CREATED) 상태로 저장한다."
+          + " 같은 Idempotency-Key로 다시 요청하면 새로 만들지 않고 처음 만든 주문을 200으로 돌려준다.")
+  @ApiResponses({
+      @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201",
+          description = "주문 생성"),
+      @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200",
+          description = "같은 Idempotency-Key로 이미 만든 주문"),
+      @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400",
+          description = "요청 값 오류, Idempotency-Key 없음·100자 초과(ORDER4009),"
+              + " 배송지 없음(ORDER40015), 다른 쇼핑몰 상품(ORDER40014),"
+              + " 같은 상품 중복(ORDER40016), 쓸 수 없는 쿠폰(ORDER40022)"),
+      @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401",
+          description = "로그인 필요(COMMON4010)"),
+      @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409",
+          description = "재고 부족(ORDER4092), 주문할 수 없는 쇼핑몰(ORDER4093)·상품(ORDER4094),"
+              + " 다른 주문이 쓰는 쿠폰(ORDER40921)"),
+      @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "502",
+          description = "상품·배송지·재고·쿠폰 서비스 호출 실패(COMMON5020)")
+  })
+  ResponseEntity<ApiResponse<OrderCreateResponse>> createOrder(
+      @Parameter(description = "로그인 계정 ID (Gateway가 전달)") UUID accountId,
+      @Parameter(description = "중복 주문 방지 키 (필수, 1~100자)")
+      String idempotencyKey,
+      OrderCreateRequest request);
 
   @Operation(summary = "내 주문 목록",
       description = "로그인한 구매자의 주문을 최신 주문순으로 조회한다."

@@ -41,6 +41,26 @@ class OrderTest {
   }
 
   @Test
+  void 저장_전_주문은_같은_주문_UUID와_내용으로_주문번호만_바꿀_수_있다() {
+    Order order = directOrder(shop(3_000L, item(10_000L, 1, 0L)));
+
+    Order renumbered = order.renumber("ORD2");
+
+    assertThat(renumbered.getOrderNumber()).isEqualTo("ORD2");
+    assertThat(renumbered).usingRecursiveComparison().ignoringFields("orderNumber")
+        .isEqualTo(order);
+  }
+
+  @Test
+  void 저장된_주문은_주문번호를_바꿀_수_없다() {
+    Order saved = Order.restore(1L, UUID.randomUUID(), "ORD1", ACCOUNT_UUID, "idem",
+        OrderSource.DIRECT, OrderStatus.CREATED, null, null, 0L, null, RECEIVER,
+        List.of(shop(0L, item(1_000L, 1, 0L))), NOW, null, null, 0L);
+
+    assertThatThrownBy(() -> saved.renumber("ORD2")).isInstanceOf(IllegalStateException.class);
+  }
+
+  @Test
   void 장바구니_주문은_모든_상품에_장바구니_항목이_있어야_한다() {
     Order order = Order.create(ACCOUNT_UUID, "idem", "ORD1", OrderSource.CART, null, RECEIVER,
         List.of(shop(0L, item(1_000L, 1, 0L, UUID.randomUUID()))), NOW);

@@ -1,5 +1,6 @@
 package com.teamon5.livepick.ordercoupon.application.service;
 
+import com.teamon5.livepick.ordercoupon.application.dto.CouponDiscount;
 import com.teamon5.livepick.ordercoupon.application.dto.OrderCouponCommand;
 import com.teamon5.livepick.ordercoupon.domain.enums.CouponIssuerType;
 import com.teamon5.livepick.ordercoupon.domain.enums.DiscountType;
@@ -29,11 +30,12 @@ public class OrderCouponCommandServiceImpl implements OrderCouponCommandService 
   }
 
   // coupon-service 회원 쿠폰은 모두 쇼핑몰 쿠폰이므로 발행 주체를 SELLER로 둔다.
-  private static OrderCoupon toOrderCoupon(Long orderId, OrderCouponCommand coupon) {
+  private static OrderCoupon toOrderCoupon(Long orderId, OrderCouponCommand command) {
+    CouponDiscount coupon = command.discount();
     DiscountPolicy policy = new DiscountPolicy(DiscountType.valueOf(coupon.discountType()),
         coupon.fixedDiscountAmount(), coupon.discountRate(), coupon.maxDiscountAmount(),
         coupon.minimumOrderAmount());
-    return OrderCoupon.create(orderId, coupon.orderShopId(), coupon.couponUuid(),
+    return OrderCoupon.create(orderId, command.orderShopId(), coupon.couponUuid(),
         coupon.userCouponUuid(), CouponIssuerType.SELLER, coupon.couponName(),
         coupon.couponDescription(), policy, coupon.discountAmount());
   }

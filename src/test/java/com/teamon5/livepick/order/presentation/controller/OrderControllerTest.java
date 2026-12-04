@@ -14,6 +14,7 @@ import com.msa.common.core.page.PageResult;
 import com.msa.common.web.exception.GlobalExceptionHandler;
 import com.teamon5.livepick.order.application.dto.AppliedCoupon;
 import com.teamon5.livepick.order.application.dto.OrderDetail;
+import com.teamon5.livepick.order.application.facade.OrderCreateFacade;
 import com.teamon5.livepick.order.application.service.OrderQueryService;
 import com.teamon5.livepick.order.domain.enums.DeliveryStatus;
 import com.teamon5.livepick.order.domain.enums.OrderItemStatus;
@@ -40,7 +41,8 @@ class OrderControllerTest {
   private static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 4, 10, 0);
 
   private final OrderQueryService service = mock(OrderQueryService.class);
-  private final MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new OrderController(service))
+  private final MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new OrderController(service,
+      mock(OrderCreateFacade.class)))
       .setControllerAdvice(new GlobalExceptionHandler())
       .build();
 

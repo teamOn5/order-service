@@ -103,6 +103,19 @@ class OrderRepositoryImplTest {
     assertThat(orderRepository.findByOrderUuid(UUID.randomUUID())).isEmpty();
   }
 
+  @Test
+  void 회원과_멱등키로_주문을_찾는다() {
+    Order saved = orderRepository.save(newOrder(shop(0L,
+        item(PurchaseSource.productPage(), 1))));
+    flushAndClear();
+
+    assertThat(orderRepository.findByAccountAndIdempotencyKey(saved.getAccountUuid(),
+        saved.getIdempotencyKey())).get().extracting(Order::getOrderUuid)
+        .isEqualTo(saved.getOrderUuid());
+    assertThat(orderRepository.findByAccountAndIdempotencyKey(UUID.randomUUID(),
+        saved.getIdempotencyKey())).isEmpty();
+  }
+
   private void flushAndClear() {
     entityManager.flush();
     entityManager.clear();
