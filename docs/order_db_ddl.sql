@@ -164,7 +164,10 @@ CREATE TABLE order_coupons (
     coupon_name           VARCHAR(100) NOT NULL COMMENT '스냅샷',
     coupon_description    VARCHAR(500) NULL     COMMENT '스냅샷 (구 쿠폰상세설명)',
     discount_type         VARCHAR(10)  NOT NULL COMMENT 'FIXED | PERCENT 스냅샷',
-    discount_value        BIGINT       NOT NULL COMMENT '정액=원, 정률=% 스냅샷',
+    fixed_discount_amount BIGINT       NULL     COMMENT '정액 할인 금액(원) 스냅샷, 정률이면 NULL',
+    discount_rate         DECIMAL(5,2) NULL     COMMENT '정률(%) 스냅샷, 소수 둘째 자리까지, 정액이면 NULL',
+    max_discount_amount   BIGINT       NULL     COMMENT '정률 최대 할인액(원) 스냅샷, 상한이 없거나 정액이면 NULL',
+    minimum_order_amount  BIGINT       NOT NULL DEFAULT 0 COMMENT '최소 주문금액(원) 스냅샷',
     discount_amount       BIGINT       NOT NULL COMMENT '실제 적용 할인액 (구 쿠폰할인적용금액)',
     reservation_status    VARCHAR(20)  NOT NULL DEFAULT 'RESERVED' COMMENT 'RESERVED | CONFIRMED | RELEASED | RESTORED',
     created_at            DATETIME(6)  NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
@@ -174,7 +177,13 @@ CREATE TABLE order_coupons (
     KEY idx_order_coupons_order_shop (order_shop_id),
     CONSTRAINT fk_order_coupons_order FOREIGN KEY (order_id) REFERENCES orders (id),
     CONSTRAINT fk_order_coupons_order_shop FOREIGN KEY (order_shop_id) REFERENCES order_shops (id),
-    CONSTRAINT ck_order_coupons_discount CHECK (discount_amount >= 0 AND discount_value >= 0)
+    CONSTRAINT ck_order_coupons_discount CHECK (
+        discount_amount >= 0 AND minimum_order_amount >= 0
+        AND ((discount_type = 'FIXED' AND fixed_discount_amount > 0
+              AND discount_rate IS NULL AND max_discount_amount IS NULL)
+          OR (discount_type = 'PERCENT' AND fixed_discount_amount IS NULL
+              AND discount_rate > 0 AND discount_rate <= 100
+              AND (max_discount_amount IS NULL OR max_discount_amount > 0))))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='주문 적용 쿠폰';
 
 -- 5. 동기 보상 실패 재시도 (AGENTS 4-0 1-2: 주문 생성 중 재고·쿠폰 release Feign 실패 시 기록)

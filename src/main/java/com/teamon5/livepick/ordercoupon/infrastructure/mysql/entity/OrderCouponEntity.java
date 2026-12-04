@@ -11,6 +11,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import java.math.BigDecimal;
 import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -52,8 +53,17 @@ public class OrderCouponEntity {
   @Column(name = "discount_type", nullable = false, length = 10, updatable = false)
   private DiscountType discountType;
 
-  @Column(name = "discount_value", nullable = false, updatable = false)
-  private long discountValue;
+  @Column(name = "fixed_discount_amount", updatable = false)
+  private Long fixedDiscountAmount;
+
+  @Column(name = "discount_rate", precision = 5, scale = 2, updatable = false)
+  private BigDecimal discountRate;
+
+  @Column(name = "max_discount_amount", updatable = false)
+  private Long maxDiscountAmount;
+
+  @Column(name = "minimum_order_amount", nullable = false, updatable = false)
+  private long minimumOrderAmount;
 
   @Column(name = "discount_amount", nullable = false, updatable = false)
   private long discountAmount;
@@ -64,7 +74,8 @@ public class OrderCouponEntity {
 
   public OrderCouponEntity(Long id, Long orderId, Long orderShopId, UUID couponUuid,
       UUID issuedCouponUuid, CouponIssuerType issuerType, String couponName,
-      String couponDescription, DiscountType discountType, long discountValue,
+      String couponDescription, DiscountType discountType, Long fixedDiscountAmount,
+      BigDecimal discountRate, Long maxDiscountAmount, long minimumOrderAmount,
       long discountAmount, CouponReservationStatus reservationStatus) {
     this.id = id;
     this.orderId = orderId;
@@ -75,7 +86,10 @@ public class OrderCouponEntity {
     this.couponName = couponName;
     this.couponDescription = couponDescription;
     this.discountType = discountType;
-    this.discountValue = discountValue;
+    this.fixedDiscountAmount = fixedDiscountAmount;
+    this.discountRate = discountRate;
+    this.maxDiscountAmount = maxDiscountAmount;
+    this.minimumOrderAmount = minimumOrderAmount;
     this.discountAmount = discountAmount;
     this.reservationStatus = reservationStatus;
   }

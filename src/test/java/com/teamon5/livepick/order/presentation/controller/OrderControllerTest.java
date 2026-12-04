@@ -98,7 +98,8 @@ class OrderControllerTest {
     Order order = order();
     UUID orderShopUuid = order.getShops().get(0).getOrderShopUuid();
     when(service.getMyOrder(ACCOUNT, order.getOrderUuid())).thenReturn(new OrderDetail(order,
-        List.of(new AppliedCoupon(orderShopUuid, "쇼핑몰 쿠폰", "SELLER", "FIXED", 500L, 500L))));
+        List.of(new AppliedCoupon(orderShopUuid, "쇼핑몰 쿠폰", "SELLER", "FIXED", 500L, null,
+            null, 0L, 500L))));
 
     mockMvc.perform(get("/api/v1/orders/{orderId}", order.getOrderUuid())
             .header("X-Account-Id", ACCOUNT))
@@ -110,6 +111,7 @@ class OrderControllerTest {
         .andExpect(jsonPath("$.data.shops[0].orderShopId").value(orderShopUuid.toString()))
         .andExpect(jsonPath("$.data.shops[0].items[0].productName").value("상품"))
         .andExpect(jsonPath("$.data.coupons[0].orderShopId").value(orderShopUuid.toString()))
+        .andExpect(jsonPath("$.data.coupons[0].fixedDiscountAmount").value(500))
         .andExpect(jsonPath("$.data.coupons[0].discountAmount").value(500));
   }
 

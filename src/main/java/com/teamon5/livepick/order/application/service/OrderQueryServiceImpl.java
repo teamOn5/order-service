@@ -64,7 +64,8 @@ public class OrderQueryServiceImpl implements OrderQueryService {
   private static AppliedCoupon toAppliedCoupon(OrderCouponInfo coupon, Map<Long, UUID> shopUuids) {
     UUID orderShopUuid = coupon.orderShopId() == null ? null : shopUuids.get(coupon.orderShopId());
     return new AppliedCoupon(orderShopUuid, coupon.couponName(), coupon.issuerType(),
-        coupon.discountType(), coupon.discountValue(), coupon.discountAmount());
+        coupon.discountType(), coupon.fixedDiscountAmount(), coupon.discountRate(),
+        coupon.maxDiscountAmount(), coupon.minimumOrderAmount(), coupon.discountAmount());
   }
 
   private static void requireAccount(UUID accountUuid) {

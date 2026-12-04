@@ -6,6 +6,7 @@ import com.teamon5.livepick.order.domain.enums.OrderSource;
 import com.teamon5.livepick.order.domain.enums.OrderStatus;
 import com.teamon5.livepick.order.domain.model.Order;
 import com.teamon5.livepick.order.domain.model.Receiver;
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -52,11 +53,13 @@ public record OrderDetailResponse(
 
   // orderShopId가 null이면 주문 전체에 적용한 쿠폰이다.
   public record CouponResponse(UUID orderShopId, String couponName, String issuerType,
-      String discountType, long discountValue, long discountAmount) {
+      String discountType, Long fixedDiscountAmount, BigDecimal discountRate,
+      Long maxDiscountAmount, long minimumOrderAmount, long discountAmount) {
 
     static CouponResponse from(AppliedCoupon coupon) {
       return new CouponResponse(coupon.orderShopUuid(), coupon.couponName(),
-          coupon.issuerType(), coupon.discountType(), coupon.discountValue(),
+          coupon.issuerType(), coupon.discountType(), coupon.fixedDiscountAmount(),
+          coupon.discountRate(), coupon.maxDiscountAmount(), coupon.minimumOrderAmount(),
           coupon.discountAmount());
     }
   }

@@ -3,7 +3,6 @@ package com.teamon5.livepick.ordercoupon.domain.model;
 import com.msa.common.core.error.BusinessException;
 import com.teamon5.livepick.ordercoupon.domain.enums.CouponIssuerType;
 import com.teamon5.livepick.ordercoupon.domain.enums.CouponReservationStatus;
-import com.teamon5.livepick.ordercoupon.domain.enums.DiscountType;
 import com.teamon5.livepick.ordercoupon.domain.exception.OrderCouponErrorCode;
 import java.util.Objects;
 import java.util.UUID;
@@ -14,7 +13,6 @@ public class OrderCoupon {
 
   private static final int MAX_NAME_LENGTH = 100;
   private static final int MAX_DESCRIPTION_LENGTH = 500;
-  private static final long MAX_PERCENT = 100L;
 
   private Long id;
   private final Long orderId;
@@ -24,16 +22,15 @@ public class OrderCoupon {
   private final CouponIssuerType issuerType;
   private final String couponName;
   private final String couponDescription;
-  private final DiscountType discountType;
-  private final long discountValue;
+  private final DiscountPolicy discountPolicy;
   private final long discountAmount;
   private CouponReservationStatus reservationStatus;
 
   private OrderCoupon(Long orderId, Long orderShopId, UUID couponUuid, UUID issuedCouponUuid,
       CouponIssuerType issuerType, String couponName, String couponDescription,
-      DiscountType discountType, long discountValue, long discountAmount) {
+      DiscountPolicy discountPolicy, long discountAmount) {
     validateSnapshot(couponName, couponDescription);
-    validateDiscount(Objects.requireNonNull(discountType), discountValue, discountAmount);
+    validateDiscountAmount(discountAmount);
     this.orderId = Objects.requireNonNull(orderId);
     this.orderShopId = orderShopId;
     this.couponUuid = Objects.requireNonNull(couponUuid);
@@ -41,27 +38,25 @@ public class OrderCoupon {
     this.issuerType = Objects.requireNonNull(issuerType);
     this.couponName = couponName;
     this.couponDescription = couponDescription;
-    this.discountType = discountType;
-    this.discountValue = discountValue;
+    this.discountPolicy = Objects.requireNonNull(discountPolicy);
     this.discountAmount = discountAmount;
   }
 
   public static OrderCoupon create(Long orderId, Long orderShopId, UUID couponUuid,
       UUID issuedCouponUuid, CouponIssuerType issuerType, String couponName,
-      String couponDescription, DiscountType discountType, long discountValue,
-      long discountAmount) {
+      String couponDescription, DiscountPolicy discountPolicy, long discountAmount) {
     OrderCoupon coupon = new OrderCoupon(orderId, orderShopId, couponUuid, issuedCouponUuid,
-        issuerType, couponName, couponDescription, discountType, discountValue, discountAmount);
+        issuerType, couponName, couponDescription, discountPolicy, discountAmount);
     coupon.reservationStatus = CouponReservationStatus.RESERVED;
     return coupon;
   }
 
   public static OrderCoupon restore(Long id, Long orderId, Long orderShopId, UUID couponUuid,
       UUID issuedCouponUuid, CouponIssuerType issuerType, String couponName,
-      String couponDescription, DiscountType discountType, long discountValue,
-      long discountAmount, CouponReservationStatus reservationStatus) {
+      String couponDescription, DiscountPolicy discountPolicy, long discountAmount,
+      CouponReservationStatus reservationStatus) {
     OrderCoupon coupon = new OrderCoupon(orderId, orderShopId, couponUuid, issuedCouponUuid,
-        issuerType, couponName, couponDescription, discountType, discountValue, discountAmount);
+        issuerType, couponName, couponDescription, discountPolicy, discountAmount);
     coupon.id = id;
     coupon.reservationStatus = Objects.requireNonNull(reservationStatus);
     return coupon;
@@ -94,10 +89,8 @@ public class OrderCoupon {
     }
   }
 
-  private static void validateDiscount(DiscountType discountType, long discountValue,
-      long discountAmount) {
-    if (discountValue < 0 || discountAmount < 0
-        || (discountType == DiscountType.PERCENT && discountValue > MAX_PERCENT)) {
+  private static void validateDiscountAmount(long discountAmount) {
+    if (discountAmount < 0) {
       throw new BusinessException(OrderCouponErrorCode.INVALID_COUPON_DISCOUNT_VALUE);
     }
   }
