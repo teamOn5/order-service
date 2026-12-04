@@ -75,6 +75,17 @@ public class Order {
     return order;
   }
 
+  // 저장 전에 주문번호가 다른 주문과 겹치면 같은 주문(같은 orderUuid로 잡은 예약)을 새 번호로 다시 만든다.
+  public Order renumber(String orderNumber) {
+    if (id != null) {
+      throw new IllegalStateException("저장된 주문은 주문번호를 바꿀 수 없습니다.");
+    }
+    Order order = new Order(orderUuid, orderNumber, accountUuid, idempotencyKey, orderSource,
+        ordererName, receiver, shops, orderedAt);
+    order.status = status;
+    return order;
+  }
+
   public static Order restore(Long id, UUID orderUuid, String orderNumber, UUID accountUuid,
       String idempotencyKey, OrderSource orderSource, OrderStatus status,
       OrderStatus statusBeforeCancel, UUID cancelRequestUuid, long totalRefundedAmount,

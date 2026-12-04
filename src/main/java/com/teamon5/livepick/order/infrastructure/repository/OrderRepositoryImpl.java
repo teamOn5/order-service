@@ -69,6 +69,13 @@ public class OrderRepositoryImpl implements OrderRepository {
   }
 
   @Override
+  public Optional<Order> findByAccountAndIdempotencyKey(UUID accountUuid,
+      String idempotencyKey) {
+    return orderJpaRepository.findByAccountUuidAndIdempotencyKey(accountUuid, idempotencyKey)
+        .flatMap(order -> loadAll(List.of(order)).stream().findFirst());
+  }
+
+  @Override
   public PageResult<Order> findAllByAccount(UUID accountUuid, OrderStatus status,
       LocalDateTime orderedFrom, LocalDateTime orderedTo, int page, int size) {
     Page<OrderEntity> orders = orderJpaRepository.searchByAccount(accountUuid, status,

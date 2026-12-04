@@ -27,10 +27,15 @@ public enum OrderErrorCode implements ErrorCode {
   INVALID_ORDER_AMOUNT("ORDER40012", HttpStatus.BAD_REQUEST, "주문 금액이 허용 범위를 넘었습니다."),
   INVALID_ORDER_SEARCH_PERIOD("ORDER40013", HttpStatus.BAD_REQUEST,
       "조회 시작일은 종료일보다 늦을 수 없습니다."),
+  PRODUCT_SHOP_MISMATCH("ORDER40014", HttpStatus.BAD_REQUEST, "요청한 쇼핑몰의 상품이 아닌 상품이 있습니다."),
+  ADDRESS_NOT_FOUND("ORDER40015", HttpStatus.BAD_REQUEST, "배송지를 찾을 수 없습니다."),
+  DUPLICATE_ORDER_ITEM("ORDER40016", HttpStatus.BAD_REQUEST, "같은 상품 옵션을 한 주문에 두 번 담을 수 없습니다."),
   ORDER_NOT_FOUND("ORDER4040", HttpStatus.NOT_FOUND, "주문을 찾을 수 없습니다."),
   INVALID_ORDER_STATUS_TRANSITION("ORDER4090", HttpStatus.CONFLICT, "현재 주문 상태에서 처리할 수 없습니다."),
   CANCEL_REQUEST_MISMATCH("ORDER4091", HttpStatus.CONFLICT, "진행 중인 취소 요청과 일치하지 않습니다."),
-  OUT_OF_STOCK("ORDER4092", HttpStatus.CONFLICT, "재고가 부족한 상품이 있습니다.");
+  OUT_OF_STOCK("ORDER4092", HttpStatus.CONFLICT, "재고가 부족한 상품이 있습니다."),
+  SHOP_NOT_ORDERABLE("ORDER4093", HttpStatus.CONFLICT, "지금 주문할 수 없는 쇼핑몰이 있습니다."),
+  PRODUCT_NOT_ORDERABLE("ORDER4094", HttpStatus.CONFLICT, "판매 중이 아니거나 없는 상품이 있습니다.");
 
   private final String code;
   private final HttpStatus httpStatus;

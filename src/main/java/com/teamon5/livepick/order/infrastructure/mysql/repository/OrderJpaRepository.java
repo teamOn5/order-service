@@ -15,6 +15,9 @@ public interface OrderJpaRepository extends JpaRepository<OrderEntity, Long> {
 
   Optional<OrderEntity> findByOrderUuid(UUID orderUuid);
 
+  Optional<OrderEntity> findByAccountUuidAndIdempotencyKey(UUID accountUuid,
+      String idempotencyKey);
+
   @Query("SELECT o FROM OrderEntity o WHERE o.accountUuid = :accountUuid"
       + " AND (:status IS NULL OR o.status = :status)"
       + " AND (:orderedFrom IS NULL OR o.orderedAt >= :orderedFrom)"
