@@ -31,21 +31,26 @@ public class OrderReservationServiceImpl implements OrderReservationService {
     try {
       orderCouponReservationService.reserve(orderUuid, accountUuid, userCouponUuids);
     } catch (RuntimeException e) {
-      releaseStock(orderUuid);
+      releaseStockOrRecord(orderUuid);
       throw e;
     }
   }
 
   @Override
   public void releaseAll(UUID orderUuid, boolean couponsReserved) {
-    releaseStock(orderUuid);
+    releaseStockOrRecord(orderUuid);
     if (couponsReserved) {
       release(orderUuid, orderCouponReservationService::release,
           orderCompensationCommandService::recordCouponReleaseFailure);
     }
   }
 
-  private void releaseStock(UUID orderUuid) {
+  @Override
+  public void releaseStock(UUID orderUuid) {
+    stockClient.release(orderUuid);
+  }
+
+  private void releaseStockOrRecord(UUID orderUuid) {
     release(orderUuid, stockClient::release,
         orderCompensationCommandService::recordStockReleaseFailure);
   }

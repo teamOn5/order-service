@@ -132,6 +132,16 @@ class OrderReservationServiceImplTest {
   }
 
   @Test
+  void 보상_재시도용_재고_해제는_실패를_기록하지_않고_그대로_던진다() {
+    willThrow(new BusinessException(CommonErrorCode.EXTERNAL_SERVICE_ERROR))
+        .given(stockClient).release(ORDER);
+
+    assertErrorCode(() -> reservationService.releaseStock(ORDER),
+        CommonErrorCode.EXTERNAL_SERVICE_ERROR);
+    verifyNoInteractions(compensationService, couponService);
+  }
+
+  @Test
   void 쿠폰을_잡지_않았으면_재고만_되돌린다() {
     reservationService.releaseAll(ORDER, false);
 
