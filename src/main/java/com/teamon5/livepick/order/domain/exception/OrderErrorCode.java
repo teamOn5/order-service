@@ -29,7 +29,8 @@ public enum OrderErrorCode implements ErrorCode {
       "조회 시작일은 종료일보다 늦을 수 없습니다."),
   ORDER_NOT_FOUND("ORDER4040", HttpStatus.NOT_FOUND, "주문을 찾을 수 없습니다."),
   INVALID_ORDER_STATUS_TRANSITION("ORDER4090", HttpStatus.CONFLICT, "현재 주문 상태에서 처리할 수 없습니다."),
-  CANCEL_REQUEST_MISMATCH("ORDER4091", HttpStatus.CONFLICT, "진행 중인 취소 요청과 일치하지 않습니다.");
+  CANCEL_REQUEST_MISMATCH("ORDER4091", HttpStatus.CONFLICT, "진행 중인 취소 요청과 일치하지 않습니다."),
+  OUT_OF_STOCK("ORDER4092", HttpStatus.CONFLICT, "재고가 부족한 상품이 있습니다.");
 
   private final String code;
   private final HttpStatus httpStatus;
