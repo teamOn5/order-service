@@ -71,6 +71,10 @@ import org.springframework.stereotype.Service;
 - `ExecutorService`와 `CountDownLatch`로 모든 요청이 동시에 출발하게 한다.
 - 결과는 개수로 검증한다. 저장된 개수가 정확히 제한 개수인지, 실패한 요청이 모두 기대한 에러 코드(예: 409 `ORDER4090`)인지 확인한다. "예외가 나지 않았다"만 확인하지 않는다.
 - mock 저장소로는 동시성을 검증할 수 없다. 실제 MySQL·Redis를 쓰는 통합 테스트로 작성한다.
+- MySQL 통합 테스트는 `support/MySqlIntegrationTest`를 상속하고 필요한 저장소 구현체를 `@Import`한다. 컨테이너는 한 번만 떠서 공유되고, 스키마는 `docs/order_db_ddl.sql`로 만든다(Hibernate는 `validate`).
+  - 테스트 메서드는 트랜잭션으로 감싸지 않는다. 각 요청은 `TransactionTemplate`으로 직접 커밋한다.
+  - 컨테이너를 공유하므로 데이터는 매번 새 UUID로 만들어 다른 테스트와 겹치지 않게 한다.
+  - 동시 출발은 `support/ConcurrentRunner.run`을 쓴다. 요청 순서대로 실패 원인(성공이면 `null`)을 돌려준다.
 - 이벤트 소비 테스트는 같은 이벤트를 중복으로 보내도 상태 전이와 Outbox 저장이 한 번만 일어나는지 확인한다.
 
 ## README
