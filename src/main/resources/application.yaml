@@ -65,6 +65,11 @@ order:
       enabled: ${ORDER_COMPENSATION_RETRY_ENABLED:true}
       fixed-delay: 10s
       batch-size: 50
+  outbox:
+    relay:
+      enabled: ${ORDER_OUTBOX_RELAY_ENABLED:true}
+      fixed-delay: 1s
+      batch-size: 100
 
 springdoc:
   api-docs:
