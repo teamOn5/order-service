@@ -11,6 +11,7 @@ import com.teamon5.livepick.order.domain.model.PurchaseSource;
 import com.teamon5.livepick.order.domain.model.Receiver;
 import com.teamon5.livepick.order.infrastructure.repository.OrderRepositoryImpl;
 import com.teamon5.livepick.ordercoupon.application.client.dto.CouponQuote;
+import com.teamon5.livepick.ordercoupon.application.dto.CouponDiscount;
 import com.teamon5.livepick.ordercoupon.application.dto.OrderCouponCommand;
 import com.teamon5.livepick.ordercoupon.domain.model.DiscountPolicy;
 import com.teamon5.livepick.ordercoupon.infrastructure.repository.OrderCouponRepositoryImpl;
@@ -45,9 +46,9 @@ class OrderCouponCommandServiceConcurrencyTest extends MySqlIntegrationTest {
   @Test
   void 같은_주문에_같은_회원_쿠폰을_동시에_저장하면_한_건만_남는다() throws Exception {
     Order order = orderRepository.save(newOrder());
-    OrderCouponCommand command = OrderCouponCommand.of(order.getShops().get(0).getId(),
-        new CouponQuote(UUID.randomUUID(), UUID.randomUUID(), "5천원 할인", null,
-            DiscountPolicy.fixed(5_000L, 0L), 5_000L));
+    OrderCouponCommand command = new OrderCouponCommand(order.getShops().get(0).getId(),
+        CouponDiscount.from(new CouponQuote(UUID.randomUUID(), UUID.randomUUID(), "5천원 할인",
+            null, DiscountPolicy.fixed(5_000L, 0L), 5_000L)));
     List<Callable<Void>> requests = new ArrayList<>();
     for (int i = 0; i < REQUEST_COUNT; i++) {
       requests.add(() -> {

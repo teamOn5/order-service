@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 import com.teamon5.livepick.ordercoupon.application.client.dto.CouponQuote;
+import com.teamon5.livepick.ordercoupon.application.dto.CouponDiscount;
 import com.teamon5.livepick.ordercoupon.application.dto.OrderCouponCommand;
 import com.teamon5.livepick.ordercoupon.domain.enums.CouponIssuerType;
 import com.teamon5.livepick.ordercoupon.domain.enums.CouponReservationStatus;
@@ -46,7 +47,8 @@ class OrderCouponCommandServiceImplTest {
     given(orderCouponRepository.saveAll(anyList())).willAnswer(call -> call.getArgument(0));
 
     orderCouponCommandService.saveAppliedCoupons(1L, List.of(
-        OrderCouponCommand.of(10L, fixed), OrderCouponCommand.of(11L, percent)));
+        new OrderCouponCommand(10L, CouponDiscount.from(fixed)),
+        new OrderCouponCommand(11L, CouponDiscount.from(percent))));
 
     verify(orderCouponRepository).saveAll(saved.capture());
     assertThat(saved.getValue())
