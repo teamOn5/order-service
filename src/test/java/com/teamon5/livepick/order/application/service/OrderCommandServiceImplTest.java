@@ -18,6 +18,7 @@ import com.teamon5.livepick.order.domain.repository.OrderRepository;
 import com.teamon5.livepick.ordercoupon.application.dto.CouponDiscount;
 import com.teamon5.livepick.ordercoupon.application.dto.OrderCouponCommand;
 import com.teamon5.livepick.ordercoupon.application.service.OrderCouponCommandService;
+import com.teamon5.livepick.orderevent.application.service.OrderEventPublishService;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
@@ -39,6 +40,9 @@ class OrderCommandServiceImplTest {
 
   @Mock
   private OrderCouponCommandService orderCouponCommandService;
+
+  @Mock
+  private OrderEventPublishService orderEventPublishService;
 
   @InjectMocks
   private OrderCommandServiceImpl orderCommandService;
@@ -65,6 +69,18 @@ class OrderCommandServiceImplTest {
     orderCommandService.create(saved, Map.of());
 
     verify(orderCouponCommandService).saveAppliedCoupons(10L, List.of());
+  }
+
+  @Test
+  void 저장한_주문으로_OrderCreated_이벤트를_발행한다() {
+    Order saved = savedOrder();
+    OrderShop withCoupon = saved.getShops().get(0);
+    given(orderRepository.save(saved)).willReturn(saved);
+
+    orderCommandService.create(saved, Map.of(withCoupon.getOrderShopUuid(), DISCOUNT));
+
+    verify(orderEventPublishService).publish(OrderCreatedEvents.from(saved,
+        Map.of(withCoupon.getOrderShopUuid(), DISCOUNT)));
   }
 
   private static Order savedOrder() {

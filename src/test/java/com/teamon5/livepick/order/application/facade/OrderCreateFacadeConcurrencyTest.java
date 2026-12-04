@@ -27,6 +27,8 @@ import com.teamon5.livepick.ordercoupon.application.service.OrderCouponCommandSe
 import com.teamon5.livepick.ordercoupon.application.service.OrderCouponReservationServiceImpl;
 import com.teamon5.livepick.ordercoupon.infrastructure.client.local.LocalCouponClient;
 import com.teamon5.livepick.ordercoupon.infrastructure.repository.OrderCouponRepositoryImpl;
+import com.teamon5.livepick.orderevent.application.service.OrderEventPublishServiceImpl;
+import com.teamon5.livepick.orderevent.infrastructure.repository.OutboxEventRepositoryImpl;
 import com.teamon5.livepick.support.ConcurrentRunner;
 import com.teamon5.livepick.support.MySqlIntegrationTest;
 import java.util.ArrayList;
@@ -45,7 +47,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
     OrderReservationServiceImpl.class, OrderCouponReservationServiceImpl.class,
     OrderCouponCommandServiceImpl.class, OrderCompensationCommandServiceImpl.class,
     OrderRepositoryImpl.class, OrderCouponRepositoryImpl.class,
-    OrderCompensationRepositoryImpl.class, OrderCreateFacadeConcurrencyTest.LocalClients.class})
+    OrderCompensationRepositoryImpl.class, OrderEventPublishServiceImpl.class,
+    OutboxEventRepositoryImpl.class, OrderCreateFacadeConcurrencyTest.LocalClients.class})
 class OrderCreateFacadeConcurrencyTest extends MySqlIntegrationTest {
 
   private static final int REQUEST_COUNT = 10;
@@ -61,7 +64,7 @@ class OrderCreateFacadeConcurrencyTest extends MySqlIntegrationTest {
   private JdbcTemplate jdbcTemplate;
 
   @Test
-  void 같은_멱등키로_동시에_주문하면_한_건만_저장되고_재고도_한_번만_잡힌다() throws Exception {
+  void 같은_멱등키로_동시에_주문하면_한_건만_저장되고_재고와_이벤트도_한_번만_남는다() throws Exception {
     UUID account = UUID.randomUUID();
     OrderCreateCommand command = mugOrder();
     List<Callable<OrderCreateResult>> requests = new ArrayList<>();
@@ -75,6 +78,10 @@ class OrderCreateFacadeConcurrencyTest extends MySqlIntegrationTest {
     assertThat(jdbcTemplate.queryForObject(
         "SELECT COUNT(*) FROM orders WHERE account_uuid = ? AND idempotency_key = ?",
         Long.class, account.toString(), "same-key")).isEqualTo(1L);
+    assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM order_outbox"
+        + " WHERE event_type = 'OrderCreated' AND aggregate_uuid = (SELECT order_uuid FROM orders"
+        + " WHERE account_uuid = ? AND idempotency_key = ?)", Long.class, account.toString(),
+        "same-key")).isEqualTo(1L);
     UUID probe = UUID.randomUUID();
     stockClient.reserve(probe, List.of(new StockItem(MUG, LocalStockClient.MUG_STOCK - 1)));
     assertThatThrownBy(() -> stockClient.reserve(UUID.randomUUID(),
