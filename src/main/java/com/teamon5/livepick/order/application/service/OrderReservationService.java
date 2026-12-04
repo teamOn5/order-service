@@ -14,4 +14,7 @@ public interface OrderReservationService {
 
   // 잡은 재고와 쿠폰을 모두 되돌린다. 되돌리기에 실패하면 보상 대상으로 기록하고 예외를 던지지 않는다.
   void releaseAll(UUID orderUuid, boolean couponsReserved);
+
+  // 보상 재시도용이다. 재고만 해제하고, 실패하면 보상 기록 없이 예외를 그대로 던진다.
+  void releaseStock(UUID orderUuid);
 }
