@@ -59,6 +59,13 @@ management:
     health:
       show-details: always
 
+order:
+  compensation:
+    retry:
+      enabled: ${ORDER_COMPENSATION_RETRY_ENABLED:true}
+      fixed-delay: 10s
+      batch-size: 50
+
 springdoc:
   api-docs:
     path: /api/order/v3/api-docs
