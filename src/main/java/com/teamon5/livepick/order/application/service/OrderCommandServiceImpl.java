@@ -5,6 +5,7 @@ import com.teamon5.livepick.order.domain.repository.OrderRepository;
 import com.teamon5.livepick.ordercoupon.application.dto.CouponDiscount;
 import com.teamon5.livepick.ordercoupon.application.dto.OrderCouponCommand;
 import com.teamon5.livepick.ordercoupon.application.service.OrderCouponCommandService;
+import com.teamon5.livepick.orderevent.application.service.OrderEventPublishService;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -18,6 +19,7 @@ public class OrderCommandServiceImpl implements OrderCommandService {
 
   private final OrderRepository orderRepository;
   private final OrderCouponCommandService orderCouponCommandService;
+  private final OrderEventPublishService orderEventPublishService;
 
   @Override
   @Transactional(readOnly = true)
@@ -34,6 +36,7 @@ public class OrderCommandServiceImpl implements OrderCommandService {
         .map(shop -> new OrderCouponCommand(shop.getId(),
             couponsByOrderShop.get(shop.getOrderShopUuid())))
         .toList());
+    orderEventPublishService.publish(OrderCreatedEvents.from(saved, couponsByOrderShop));
     return saved;
   }
 }
