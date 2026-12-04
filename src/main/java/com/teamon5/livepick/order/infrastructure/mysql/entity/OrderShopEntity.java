@@ -9,6 +9,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import java.time.LocalDateTime;
 import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -65,10 +66,14 @@ public class OrderShopEntity {
   @Column(name = "delivery_status", nullable = false, length = 30)
   private DeliveryStatus deliveryStatus;
 
+  // 판매자 주문 목록의 정렬·기간 기준이다. 주문 시각과 같은 값으로 넣어 orders와 어긋나지 않게 한다.
+  @Column(name = "created_at", nullable = false, updatable = false)
+  private LocalDateTime createdAt;
+
   public OrderShopEntity(Long id, UUID orderShopUuid, Long orderId, UUID shopUuid,
       String shopName, String shopImageUrl, long regularAmount, long productAmount,
       long discountAmount, long deliveryFee, long paymentAmount, String deliveryPolicySnapshot,
-      String deliveryRequest, DeliveryStatus deliveryStatus) {
+      String deliveryRequest, DeliveryStatus deliveryStatus, LocalDateTime createdAt) {
     this.id = id;
     this.orderShopUuid = orderShopUuid;
     this.orderId = orderId;
@@ -83,5 +88,6 @@ public class OrderShopEntity {
     this.deliveryPolicySnapshot = deliveryPolicySnapshot;
     this.deliveryRequest = deliveryRequest;
     this.deliveryStatus = deliveryStatus;
+    this.createdAt = createdAt;
   }
 }
