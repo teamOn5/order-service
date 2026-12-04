@@ -4,8 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.teamon5.livepick.ordercoupon.domain.enums.CouponIssuerType;
 import com.teamon5.livepick.ordercoupon.domain.enums.CouponReservationStatus;
-import com.teamon5.livepick.ordercoupon.domain.enums.DiscountType;
+import com.teamon5.livepick.ordercoupon.domain.model.DiscountPolicy;
 import com.teamon5.livepick.ordercoupon.domain.model.OrderCoupon;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -28,7 +29,9 @@ class OrderCouponRepositoryImplTest {
 
   @Test
   void 주문에_적용한_쿠폰을_저장하고_같은_값으로_조회한다() {
-    OrderCoupon shopCoupon = coupon(1L, 10L, CouponIssuerType.SELLER);
+    OrderCoupon shopCoupon = OrderCoupon.create(1L, 10L, UUID.randomUUID(), UUID.randomUUID(),
+        CouponIssuerType.SELLER, "정액 쿠폰", null, DiscountPolicy.fixed(5_000L, 30_000L),
+        5_000L);
     OrderCoupon orderCoupon = coupon(1L, null, CouponIssuerType.PLATFORM);
 
     List<OrderCoupon> saved = orderCouponRepository.saveAll(List.of(shopCoupon, orderCoupon));
@@ -63,6 +66,7 @@ class OrderCouponRepositoryImplTest {
 
   private OrderCoupon coupon(Long orderId, Long orderShopId, CouponIssuerType issuerType) {
     return OrderCoupon.create(orderId, orderShopId, UUID.randomUUID(), UUID.randomUUID(),
-        issuerType, "쿠폰", "설명", DiscountType.PERCENT, 10L, 1_000L);
+        issuerType, "쿠폰", "설명",
+        DiscountPolicy.percent(new BigDecimal("12.5"), 10_000L, 0L), 1_000L);
   }
 }

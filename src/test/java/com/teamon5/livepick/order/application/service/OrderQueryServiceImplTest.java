@@ -28,6 +28,7 @@ import com.teamon5.livepick.order.domain.model.Receiver;
 import com.teamon5.livepick.order.domain.repository.OrderRepository;
 import com.teamon5.livepick.ordercoupon.application.dto.OrderCouponInfo;
 import com.teamon5.livepick.ordercoupon.application.service.OrderCouponQueryService;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -44,6 +45,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class OrderQueryServiceImplTest {
 
   private static final UUID ACCOUNT = UUID.randomUUID();
+  private static final BigDecimal RATE = new BigDecimal("10.00");
   private static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 4, 10, 0);
 
   @Mock
@@ -89,16 +91,19 @@ class OrderQueryServiceImplTest {
     OrderShop shop = order.getShops().get(0);
     given(orderRepository.findByOrderUuid(order.getOrderUuid())).willReturn(Optional.of(order));
     given(orderCouponQueryService.getCoupons(order.getId())).willReturn(List.of(
-        new OrderCouponInfo(shop.getId(), "쇼핑몰 쿠폰", "SELLER", "FIXED", 500L, 500L,
-            "RESERVED"),
-        new OrderCouponInfo(null, "전체 쿠폰", "PLATFORM", "PERCENT", 10L, 300L, "RESERVED")));
+        new OrderCouponInfo(shop.getId(), "쇼핑몰 쿠폰", "SELLER", "FIXED", 500L, null, null,
+            0L, 500L, "RESERVED"),
+        new OrderCouponInfo(null, "전체 쿠폰", "PLATFORM", "PERCENT", null, RATE, 1_000L,
+            3_000L, 300L, "RESERVED")));
 
     OrderDetail detail = orderQueryService.getMyOrder(ACCOUNT, order.getOrderUuid());
 
     assertThat(detail.order()).isSameAs(order);
     assertThat(detail.coupons()).containsExactly(
-        new AppliedCoupon(shop.getOrderShopUuid(), "쇼핑몰 쿠폰", "SELLER", "FIXED", 500L, 500L),
-        new AppliedCoupon(null, "전체 쿠폰", "PLATFORM", "PERCENT", 10L, 300L));
+        new AppliedCoupon(shop.getOrderShopUuid(), "쇼핑몰 쿠폰", "SELLER", "FIXED", 500L, null,
+            null, 0L, 500L),
+        new AppliedCoupon(null, "전체 쿠폰", "PLATFORM", "PERCENT", null, RATE, 1_000L, 3_000L,
+            300L));
   }
 
   @Test
