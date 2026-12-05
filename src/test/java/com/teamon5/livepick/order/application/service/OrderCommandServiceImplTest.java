@@ -79,7 +79,7 @@ class OrderCommandServiceImplTest {
 
     orderCommandService.create(saved, Map.of(withCoupon.getOrderShopUuid(), DISCOUNT));
 
-    verify(orderEventPublishService).publish(OrderCreatedEvents.from(saved,
+    verify(orderEventPublishService).publish(OrderEventPayloads.created(saved,
         Map.of(withCoupon.getOrderShopUuid(), DISCOUNT)));
   }
 
