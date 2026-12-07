@@ -7,7 +7,9 @@ import com.teamon5.livepick.payment.application.dto.PaymentCancelCommand;
 import com.teamon5.livepick.payment.application.dto.PaymentCancelFailedEvent;
 import com.teamon5.livepick.payment.application.dto.PaymentCanceledEvent;
 import com.teamon5.livepick.payment.domain.model.Payment;
+import com.teamon5.livepick.payment.domain.model.PaymentPendingCancel;
 import com.teamon5.livepick.payment.domain.model.PaymentTransaction;
+import com.teamon5.livepick.payment.domain.repository.PaymentPendingCancelRepository;
 import com.teamon5.livepick.payment.domain.repository.PaymentRepository;
 import com.teamon5.livepick.payment.domain.repository.PaymentTransactionRepository;
 import java.time.Instant;
@@ -41,6 +43,7 @@ public class PaymentCancelServiceImpl implements PaymentCancelService {
 
   private final PaymentRepository paymentRepository;
   private final PaymentTransactionRepository paymentTransactionRepository;
+  private final PaymentPendingCancelRepository paymentPendingCancelRepository;
   private final PaymentGatewayClient paymentGatewayClient;
   private final PaymentEventPublishService paymentEventPublishService;
 
@@ -58,9 +61,10 @@ public class PaymentCancelServiceImpl implements PaymentCancelService {
     switch (payment.getStatus()) {
       case READY -> cancelBeforePayment(payment, command, now);
       case APPROVED -> refund(payment, command, now);
+      case PROCESSING -> holdUntilSettled(payment, command);
       case FAILED, EXPIRED, CANCELED -> publishCancelFailed(payment, command,
           PAYMENT_ALREADY_CLOSED, "이미 끝난 결제입니다.", now);
-      // 승인 중 취소는 P-12에서 이어 처리한다. 그 전까지는 재시도하고, 끝내 안 되면 DLQ로 간다.
+      // 부분 취소(D-5)가 정해지기 전에는 생기지 않는 상태라 재시도 후 DLQ로 보낸다.
       default -> throw new IllegalStateException("지금 취소할 수 없는 결제 상태입니다: paymentUuid="
           + payment.getPaymentUuid() + ", status=" + payment.getStatus());
     }
@@ -71,6 +75,18 @@ public class PaymentCancelServiceImpl implements PaymentCancelService {
     payment.cancelBeforePayment(now);
     Payment saved = paymentRepository.save(payment);
     publishCanceled(saved, command, 0L, now);
+  }
+
+  // 승인 결과를 모르는 채로 환불할 수 없으므로 요청을 저장해 두고, 승인이 끝나면 이어서 처리한다.
+  private void holdUntilSettled(Payment payment, PaymentCancelCommand command) {
+    if (paymentPendingCancelRepository.existsByCancelRequestUuid(command.cancelRequestUuid())) {
+      log.info("이미 저장한 승인 중 취소 요청입니다. paymentUuid={}, cancelRequestUuid={}",
+          payment.getPaymentUuid(), command.cancelRequestUuid());
+      return;
+    }
+    paymentPendingCancelRepository.save(PaymentPendingCancel.create(payment.getId(),
+        command.cancelRequestUuid(), command.cancelType(), command.orderItemUuids(),
+        command.refundAmount(), command.reason()));
   }
 
   private void refund(Payment payment, PaymentCancelCommand command, LocalDateTime now) {

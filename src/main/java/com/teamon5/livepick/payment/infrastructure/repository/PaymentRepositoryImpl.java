@@ -38,6 +38,11 @@ public class PaymentRepositoryImpl implements PaymentRepository {
   }
 
   @Override
+  public Optional<Payment> findById(Long id) {
+    return paymentJpaRepository.findById(id).map(PaymentEntityMapper::toDomain);
+  }
+
+  @Override
   public List<UUID> findExpiredReadyPaymentUuids(LocalDateTime now, int limit) {
     return paymentJpaRepository.findPaymentUuidsExpiredAt(PaymentStatus.READY, now,
         PageRequest.of(0, limit));
