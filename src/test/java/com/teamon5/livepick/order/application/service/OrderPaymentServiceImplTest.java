@@ -6,6 +6,8 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
+import com.msa.common.event.order.OrderCanceledEvent;
+import com.msa.common.event.order.OrderPaidEvent;
 import com.teamon5.livepick.order.domain.enums.DeliveryStatus;
 import com.teamon5.livepick.order.domain.enums.OrderItemStatus;
 import com.teamon5.livepick.order.domain.enums.OrderSource;
@@ -18,8 +20,6 @@ import com.teamon5.livepick.order.domain.model.PurchaseSource;
 import com.teamon5.livepick.order.domain.model.Receiver;
 import com.teamon5.livepick.order.domain.repository.OrderRepository;
 import com.teamon5.livepick.ordercoupon.application.service.OrderCouponQueryService;
-import com.teamon5.livepick.orderevent.application.dto.OrderCanceledEvent;
-import com.teamon5.livepick.orderevent.application.dto.OrderPaidEvent;
 import com.teamon5.livepick.orderevent.application.service.OrderEventPublishService;
 import java.time.LocalDateTime;
 import java.util.List;

@@ -109,7 +109,7 @@
   - **쿠폰은 `coupon-service` 단일 담당**이다. (플랫폼·판매자 쿠폰 모두 coupon-service에서 발행·예약·확정·해제, `CouponInternalClient` 하나만 호출) `shop-service`는 쇼핑몰 운영 상태 검증만 담당하며, 주문 흐름에서 shop-service 쿠폰 API를 호출하지 않는다.
   - 결제 승인·취소·장바구니(`CART`) 정리는 Outbox → Kafka 비동기 처리한다. `order.created`는 **결제 개시 신호**로만 쓰고 재고·쿠폰 예약에는 쓰지 않는다.
   - 아래 흐름을 기준으로 구현한다. (4-0 참고)
-  - Kafka 메시지는 `common-event`(`com.teamon5:common-event`, `v1.0.0` 배포됨)의 `EventEnvelope` 규격과 `EventJson` 직렬화를 사용한다. 이벤트 추가·발행·수신 방법은 `common-module/common-event/README.md`를 따른다.
+  - Kafka 메시지는 `common-event`(`com.teamon5:common-event`, order는 `v1.4.0` 사용)의 `EventEnvelope` 규격과 `EventJson` 직렬화를 사용한다. 이벤트 추가·발행·수신 방법은 `common-module/common-event/README.md`를 따른다.
   - 토픽은 도메인 단위(`order.events`, `payment.events`)이고 Kafka key는 `aggregateUuid`다. 구독자는 `eventType`으로 분기한다.
   - 판매자 매출 통계 API는 포함하지 않고 `order.paid` / `order.canceled` 원천 이벤트만 발행한다.
   - `auth.user.soft-deleted` 수신 시 `CREATED` 미결제 주문을 취소하고, 일반 운영 주문 데이터의 불필요한 수령인·프로필 정보는 즉시 마스킹·삭제하며 법정 보존 대상 거래기록만 분리 보관한다.

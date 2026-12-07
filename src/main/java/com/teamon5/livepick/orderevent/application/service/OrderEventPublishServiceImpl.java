@@ -3,6 +3,7 @@ package com.teamon5.livepick.orderevent.application.service;
 import com.msa.common.event.EventEnvelope;
 import com.msa.common.event.EventJson;
 import com.msa.common.event.EventPayload;
+import com.msa.common.event.EventTopics;
 import com.teamon5.livepick.orderevent.domain.model.OutboxEvent;
 import com.teamon5.livepick.orderevent.domain.repository.OutboxEventRepository;
 import java.time.LocalDateTime;
@@ -18,7 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class OrderEventPublishServiceImpl implements OrderEventPublishService {
 
   // common-event 1.4.0의 EventTopics.ORDER_EVENTS와 같은 값이다.
-  static final String ORDER_EVENTS_TOPIC = "order.events";
+  static final String ORDER_EVENTS_TOPIC = EventTopics.ORDER_EVENTS;
 
   private final OutboxEventRepository outboxEventRepository;
 

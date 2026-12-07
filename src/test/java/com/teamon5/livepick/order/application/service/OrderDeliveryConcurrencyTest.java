@@ -5,6 +5,8 @@ import static com.teamon5.livepick.order.application.service.OrderCancelFixture.
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.msa.common.core.error.BusinessException;
+import com.msa.common.event.order.OrderDeliveryUpdatedEvent;
+import com.msa.common.event.order.OrderEventType;
 import com.teamon5.livepick.order.domain.enums.DeliveryStatus;
 import com.teamon5.livepick.order.domain.exception.OrderErrorCode;
 import com.teamon5.livepick.order.domain.model.Order;
@@ -13,7 +15,6 @@ import com.teamon5.livepick.order.domain.repository.OrderRepository;
 import com.teamon5.livepick.order.infrastructure.repository.OrderRepositoryImpl;
 import com.teamon5.livepick.ordercoupon.application.service.OrderCouponCommandServiceImpl;
 import com.teamon5.livepick.ordercoupon.infrastructure.repository.OrderCouponRepositoryImpl;
-import com.teamon5.livepick.orderevent.application.dto.OrderDeliveryUpdatedEvent;
 import com.teamon5.livepick.orderevent.application.service.OrderEventPublishServiceImpl;
 import com.teamon5.livepick.orderevent.infrastructure.repository.OutboxEventRepositoryImpl;
 import com.teamon5.livepick.support.ConcurrentRunner;
@@ -72,7 +73,7 @@ class OrderDeliveryConcurrencyTest extends MySqlIntegrationTest {
         .hasSize(REQUEST_COUNT - 1)
         .allSatisfy(result -> assertThat(result).isInstanceOf(BusinessException.class)
             .extracting("errorCode").isEqualTo(OrderErrorCode.DELIVERY_ALREADY_UPDATED));
-    assertThat(countEvents(jdbcTemplate, order, OrderDeliveryUpdatedEvent.EVENT_TYPE)).isOne();
+    assertThat(countEvents(jdbcTemplate, order, OrderEventType.DELIVERY_UPDATED)).isOne();
   }
 
   // 둘 다 성공하면 취소 요청 중인데 배송 중인 주문이 생긴다. 어느 쪽이 이기든 한쪽만 반영돼야 한다.
@@ -88,7 +89,7 @@ class OrderDeliveryConcurrencyTest extends MySqlIntegrationTest {
     List<Throwable> results = ConcurrentRunner.run(requests);
 
     assertThat(results).filteredOn(result -> result == null).hasSize(1);
-    long deliveryEvents = countEvents(jdbcTemplate, order, OrderDeliveryUpdatedEvent.EVENT_TYPE);
+    long deliveryEvents = countEvents(jdbcTemplate, order, OrderEventType.DELIVERY_UPDATED);
     long cancelEvents = countEvents(jdbcTemplate, order, "OrderCancelRequested");
     String deliveryStatus = jdbcTemplate.queryForObject("SELECT delivery_status FROM order_shops"
         + " WHERE order_shop_uuid = ?", String.class, shop.getOrderShopUuid().toString());

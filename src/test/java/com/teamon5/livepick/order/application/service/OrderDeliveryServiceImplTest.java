@@ -8,6 +8,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.msa.common.core.error.BusinessException;
 import com.msa.common.core.error.ErrorCode;
 import com.msa.common.event.EventJson;
+import com.msa.common.event.order.OrderDeliveryUpdatedEvent;
+import com.msa.common.event.order.OrderEventType;
 import com.teamon5.livepick.order.domain.enums.DeliveryStatus;
 import com.teamon5.livepick.order.domain.exception.OrderErrorCode;
 import com.teamon5.livepick.order.domain.model.Order;
@@ -16,7 +18,6 @@ import com.teamon5.livepick.order.domain.repository.OrderRepository;
 import com.teamon5.livepick.order.infrastructure.repository.OrderRepositoryImpl;
 import com.teamon5.livepick.ordercoupon.application.service.OrderCouponCommandServiceImpl;
 import com.teamon5.livepick.ordercoupon.infrastructure.repository.OrderCouponRepositoryImpl;
-import com.teamon5.livepick.orderevent.application.dto.OrderDeliveryUpdatedEvent;
 import com.teamon5.livepick.orderevent.application.service.OrderEventPublishServiceImpl;
 import com.teamon5.livepick.orderevent.infrastructure.repository.OutboxEventRepositoryImpl;
 import com.teamon5.livepick.support.MySqlIntegrationTest;
@@ -141,7 +142,7 @@ class OrderDeliveryServiceImplTest extends MySqlIntegrationTest {
 
     assertThat(shopRow(shop)).containsEntry("delivery_status", "READY_FOR_SHIPPING")
         .containsEntry("tracking_number", null);
-    assertThat(countEvents(jdbcTemplate, order, OrderDeliveryUpdatedEvent.EVENT_TYPE)).isZero();
+    assertThat(countEvents(jdbcTemplate, order, OrderEventType.DELIVERY_UPDATED)).isZero();
   }
 
   private Order paidOrder(int shopCount) {
@@ -163,7 +164,7 @@ class OrderDeliveryServiceImplTest extends MySqlIntegrationTest {
   private List<OrderDeliveryUpdatedEvent> deliveryEvents(Order order) {
     return jdbcTemplate.queryForList("SELECT payload FROM order_outbox WHERE aggregate_uuid = ?"
                 + " AND event_type = ?", String.class, order.getOrderUuid().toString(),
-            OrderDeliveryUpdatedEvent.EVENT_TYPE).stream()
+            OrderEventType.DELIVERY_UPDATED).stream()
         .map(payload -> EventJson.fromJson(payload, OrderDeliveryUpdatedEvent.class).payload())
         .toList();
   }
