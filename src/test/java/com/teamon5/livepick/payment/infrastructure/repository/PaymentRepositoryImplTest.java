@@ -7,6 +7,7 @@ import com.teamon5.livepick.payment.domain.enums.PaymentStatus;
 import com.teamon5.livepick.payment.domain.model.Payment;
 import com.teamon5.livepick.support.MySqlIntegrationTest;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -100,5 +101,32 @@ class PaymentRepositoryImplTest extends MySqlIntegrationTest {
 
   private static Payment newPayment(UUID orderUuid) {
     return Payment.create(orderUuid, UUID.randomUUID(), "울 니트 외 1건", 58_000L, ORDERED_AT);
+  }
+
+  @Test
+  void 만료_시각이_지난_READY_결제만_오래된_순서로_배치_크기만큼_고른다() {
+    // 다른 테스트의 데이터와 겹치지 않도록 아주 오래된 시각을 쓴다.
+    LocalDateTime base = LocalDateTime.of(1971, 1, 1, 0, 0);
+    Payment newer = paymentRepository.save(Payment.create(UUID.randomUUID(), UUID.randomUUID(),
+        "머그", 1_000L, base.plusMinutes(2)));
+    Payment oldest = paymentRepository.save(Payment.create(UUID.randomUUID(),
+        UUID.randomUUID(), "머그", 1_000L, base));
+    Payment middle = paymentRepository.save(Payment.create(UUID.randomUUID(),
+        UUID.randomUUID(), "머그", 1_000L, base.plusMinutes(1)));
+    Payment notExpired = paymentRepository.save(Payment.create(UUID.randomUUID(),
+        UUID.randomUUID(), "머그", 1_000L, base.plusMinutes(10)));
+    Payment processing = Payment.create(UUID.randomUUID(), UUID.randomUUID(), "머그", 1_000L,
+        base.minusMinutes(1));
+    processing.startApproval("pk-" + UUID.randomUUID(), 1_000L, base);
+    paymentRepository.save(processing);
+    LocalDateTime now = base.plusMinutes(2).plus(Payment.PAYMENT_WINDOW);
+
+    List<UUID> all = paymentRepository.findExpiredReadyPaymentUuids(now, 10);
+    List<UUID> firstTwo = paymentRepository.findExpiredReadyPaymentUuids(now, 2);
+
+    assertThat(all).containsExactly(oldest.getPaymentUuid(), middle.getPaymentUuid(),
+        newer.getPaymentUuid());
+    assertThat(all).doesNotContain(notExpired.getPaymentUuid(), processing.getPaymentUuid());
+    assertThat(firstTwo).containsExactly(oldest.getPaymentUuid(), middle.getPaymentUuid());
   }
 }
