@@ -71,6 +71,13 @@ order:
       fixed-delay: 1s
       batch-size: 100
 
+payment:
+  outbox:
+    relay:
+      enabled: ${PAYMENT_OUTBOX_RELAY_ENABLED:true}
+      fixed-delay: 1s
+      batch-size: 100
+
 springdoc:
   api-docs:
     path: /api/order/v3/api-docs

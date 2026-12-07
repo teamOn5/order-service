@@ -35,3 +35,7 @@ order:
   outbox:
     relay:
       enabled: false
+payment:
+  outbox:
+    relay:
+      enabled: false
