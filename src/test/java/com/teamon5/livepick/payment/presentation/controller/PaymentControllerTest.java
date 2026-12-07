@@ -1,0 +1,92 @@
+package com.teamon5.livepick.payment.presentation.controller;
+
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.msa.common.core.error.BusinessException;
+import com.msa.common.core.error.CommonErrorCode;
+import com.msa.common.web.exception.GlobalExceptionHandler;
+import com.teamon5.livepick.payment.application.service.PaymentQueryService;
+import com.teamon5.livepick.payment.domain.exception.PaymentErrorCode;
+import com.teamon5.livepick.payment.domain.model.Payment;
+import java.time.LocalDateTime;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+
+class PaymentControllerTest {
+
+  private static final UUID ACCOUNT = UUID.randomUUID();
+  private static final UUID ORDER = UUID.randomUUID();
+  private static final LocalDateTime ORDERED_AT = LocalDateTime.of(2026, 12, 7, 10, 0);
+
+  private final PaymentQueryService service = mock(PaymentQueryService.class);
+  private final MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new PaymentController(service))
+      .setControllerAdvice(new GlobalExceptionHandler())
+      .build();
+
+  @Test
+  void 결제위젯에_넘길_값을_응답한다() throws Exception {
+    Payment payment = Payment.create(ORDER, ACCOUNT, "울 니트 외 1건", 58_000L, ORDERED_AT);
+    when(service.getPaymentForOrder(ACCOUNT, ORDER)).thenReturn(payment);
+
+    mockMvc.perform(get("/api/v1/payments/orders/{orderId}", ORDER)
+            .header("X-Account-Id", ACCOUNT))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.paymentId").value(payment.getPaymentUuid().toString()))
+        .andExpect(jsonPath("$.data.orderId").value(ORDER.toString()))
+        .andExpect(jsonPath("$.data.orderName").value("울 니트 외 1건"))
+        .andExpect(jsonPath("$.data.amount").value(58_000))
+        .andExpect(jsonPath("$.data.customerKey").value(ACCOUNT.toString()))
+        .andExpect(jsonPath("$.data.status").value("READY"))
+        .andExpect(jsonPath("$.data.expiresAt").value("2026-12-07T10:15:00"))
+        .andExpect(jsonPath("$.data.id").doesNotExist())
+        .andExpect(jsonPath("$.data.accountUuid").doesNotExist());
+  }
+
+  @Test
+  void 결제가_아직_없으면_409로_다시_조회하라고_알린다() throws Exception {
+    when(service.getPaymentForOrder(ACCOUNT, ORDER))
+        .thenThrow(new BusinessException(PaymentErrorCode.PAYMENT_NOT_READY));
+
+    mockMvc.perform(get("/api/v1/payments/orders/{orderId}", ORDER)
+            .header("X-Account-Id", ACCOUNT))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("PAYMENT4090"));
+  }
+
+  @Test
+  void 다른_사람의_결제는_404로_응답한다() throws Exception {
+    when(service.getPaymentForOrder(ACCOUNT, ORDER))
+        .thenThrow(new BusinessException(PaymentErrorCode.PAYMENT_NOT_FOUND));
+
+    mockMvc.perform(get("/api/v1/payments/orders/{orderId}", ORDER)
+            .header("X-Account-Id", ACCOUNT))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.code").value("PAYMENT4040"));
+  }
+
+  @Test
+  void 계정_헤더가_없으면_서비스에_null로_넘겨_401을_받는다() throws Exception {
+    when(service.getPaymentForOrder(null, ORDER))
+        .thenThrow(new BusinessException(CommonErrorCode.UNAUTHORIZED));
+
+    mockMvc.perform(get("/api/v1/payments/orders/{orderId}", ORDER))
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.code").value("COMMON4010"));
+
+    verify(service).getPaymentForOrder(null, ORDER);
+  }
+
+  @Test
+  void 주문_ID가_UUID가_아니면_400으로_거절한다() throws Exception {
+    mockMvc.perform(get("/api/v1/payments/orders/{orderId}", "not-a-uuid")
+            .header("X-Account-Id", ACCOUNT))
+        .andExpect(status().isBadRequest());
+  }
+}

@@ -1,0 +1,19 @@
+@host = http://localhost:8080
+@accountId = 11111111-1111-4111-8111-111111111111
+# order.http로 주문을 만든 뒤 응답의 orderId로 바꾼다. 결제는 OrderCreated를 받은 뒤 생긴다.
+@orderId = 00000000-0000-4000-8000-000000000001
+
+### [준비 조회] 결제위젯에 넘길 값 (200, 결제가 아직 없으면 409 PAYMENT4090)
+GET {{host}}/api/v1/payments/orders/{{orderId}}
+X-Account-Id: {{accountId}}
+
+### [준비 조회] 로그인 없음 (401 COMMON4010)
+GET {{host}}/api/v1/payments/orders/{{orderId}}
+
+### [준비 조회] 다른 사람의 결제 (404 PAYMENT4040)
+GET {{host}}/api/v1/payments/orders/{{orderId}}
+X-Account-Id: 99999999-9999-4999-8999-999999999999
+
+### [준비 조회] 없는 주문 (409 PAYMENT4090, payment는 order를 조회하지 않는다)
+GET {{host}}/api/v1/payments/orders/{{$uuid}}
+X-Account-Id: {{accountId}}
