@@ -58,8 +58,9 @@ Kafka 이벤트의 공통 Envelope와 String(JSON) 직렬화를 제공한다. Sp
 
 ### order에서 쓰는 규칙
 
-- 주문 이벤트 payload(`OrderCreatedEvent` 등)와 `EventTopics.ORDER_EVENTS`는 common-event에 추가한다. order-service 안에 이벤트 클래스를 따로 만들지 않는다. (요청서 CM-1·3·4)
+- 주문 이벤트는 common-event 1.4.0의 `com.msa.common.event.order` 클래스(`OrderCreatedEvent`, `OrderPaidEvent`, `OrderCancelRequestedEvent`, `OrderCanceledEvent`, `OrderDeliveryUpdatedEvent`, `OrderItemLine`, `AppliedCoupon`)와 `OrderEventType`, `EventTopics.ORDER_EVENTS`를 쓴다. order-service 안에 주문 이벤트 클래스를 따로 만들지 않는다.
+- 결제 이벤트(`PaymentApprovedEvent`, `PaymentFailedEvent`)와 `payment.events` 토픽은 아직 common-event에 없어 `orderevent/application/dto`의 로컬 record를 쓴다. 결제 구현 때 common-event에 추가하고 바꾼다.
 - payload 작성 규칙: record, 식별자는 UUID만, 금액은 `long`, 클래스명 `{과거형}Event`, eventType은 `Event`를 뺀 이름, 늘어날 수 있는 상태 값은 String.
 - 필드 추가는 하위 호환이다. 삭제·이름·타입 변경은 팀에 먼저 공유하고 받는 쪽이 모두 새 버전으로 올린 뒤 바꾼다.
 - 발행·수신 흐름은 [convention.md](convention.md#kafka--outbox)를 따른다.
-- common-event에 주문 이벤트가 배포되기 전에는 이벤트 클래스를 임의로 만들지 않는다. 필요하면 개발자에게 먼저 확인한다.
+- common-event에 없는 이벤트 클래스는 임의로 만들지 않는다. 필요하면 개발자에게 먼저 확인한다.

@@ -3,8 +3,8 @@ package com.teamon5.livepick.orderevent.infrastructure.messaging;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.msa.common.event.EventJson;
-import com.teamon5.livepick.orderevent.application.dto.OrderCreatedEvent;
-import com.teamon5.livepick.orderevent.application.dto.OrderItemLine;
+import com.msa.common.event.order.OrderCreatedEvent;
+import com.msa.common.event.order.OrderItemLine;
 import com.teamon5.livepick.orderevent.application.service.OrderEventPublishService;
 import com.teamon5.livepick.orderevent.application.service.OrderEventPublishServiceImpl;
 import com.teamon5.livepick.orderevent.application.service.OrderOutboxRelayService;

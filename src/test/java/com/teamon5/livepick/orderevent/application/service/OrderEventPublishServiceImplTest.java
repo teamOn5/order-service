@@ -5,9 +5,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.msa.common.event.EventEnvelope;
 import com.msa.common.event.EventJson;
-import com.teamon5.livepick.orderevent.application.dto.AppliedCoupon;
-import com.teamon5.livepick.orderevent.application.dto.OrderCreatedEvent;
-import com.teamon5.livepick.orderevent.application.dto.OrderItemLine;
+import com.msa.common.event.order.AppliedCoupon;
+import com.msa.common.event.order.OrderCreatedEvent;
+import com.msa.common.event.order.OrderItemLine;
 import com.teamon5.livepick.orderevent.infrastructure.repository.OutboxEventRepositoryImpl;
 import com.teamon5.livepick.support.MySqlIntegrationTest;
 import java.time.Instant;

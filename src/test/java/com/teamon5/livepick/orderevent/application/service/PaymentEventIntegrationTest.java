@@ -11,6 +11,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 
 import com.msa.common.event.EventJson;
+import com.msa.common.event.order.OrderPaidEvent;
 import com.teamon5.livepick.order.application.service.OrderCommandService;
 import com.teamon5.livepick.order.application.service.OrderCommandServiceImpl;
 import com.teamon5.livepick.order.application.service.OrderPaymentServiceImpl;
@@ -19,7 +20,6 @@ import com.teamon5.livepick.order.infrastructure.repository.OrderRepositoryImpl;
 import com.teamon5.livepick.ordercoupon.application.service.OrderCouponCommandServiceImpl;
 import com.teamon5.livepick.ordercoupon.application.service.OrderCouponQueryServiceImpl;
 import com.teamon5.livepick.ordercoupon.infrastructure.repository.OrderCouponRepositoryImpl;
-import com.teamon5.livepick.orderevent.application.dto.OrderPaidEvent;
 import com.teamon5.livepick.orderevent.infrastructure.repository.OutboxEventRepositoryImpl;
 import com.teamon5.livepick.orderevent.infrastructure.repository.ProcessedEventRepositoryImpl;
 import com.teamon5.livepick.support.MySqlIntegrationTest;

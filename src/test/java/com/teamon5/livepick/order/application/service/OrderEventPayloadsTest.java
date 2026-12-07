@@ -2,6 +2,11 @@ package com.teamon5.livepick.order.application.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.msa.common.event.order.AppliedCoupon;
+import com.msa.common.event.order.OrderCanceledEvent;
+import com.msa.common.event.order.OrderCreatedEvent;
+import com.msa.common.event.order.OrderItemLine;
+import com.msa.common.event.order.OrderPaidEvent;
 import com.teamon5.livepick.order.domain.enums.DeliveryStatus;
 import com.teamon5.livepick.order.domain.enums.OrderItemStatus;
 import com.teamon5.livepick.order.domain.enums.OrderSource;
@@ -15,11 +20,6 @@ import com.teamon5.livepick.order.domain.model.PurchaseSource;
 import com.teamon5.livepick.order.domain.model.Receiver;
 import com.teamon5.livepick.ordercoupon.application.dto.CouponDiscount;
 import com.teamon5.livepick.ordercoupon.application.dto.OrderCouponInfo;
-import com.teamon5.livepick.orderevent.application.dto.AppliedCoupon;
-import com.teamon5.livepick.orderevent.application.dto.OrderCanceledEvent;
-import com.teamon5.livepick.orderevent.application.dto.OrderCreatedEvent;
-import com.teamon5.livepick.orderevent.application.dto.OrderItemLine;
-import com.teamon5.livepick.orderevent.application.dto.OrderPaidEvent;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;

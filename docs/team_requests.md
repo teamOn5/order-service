@@ -34,6 +34,8 @@
 
 **[회신]** order 담당이 CM-1·CM-3 PR을 직접 올려도 되는지, 배포 일정
 
+> 진행: CM-1·CM-4와 CM-3의 `ORDER_EVENTS`는 common-module#21로 반영, common-event 1.4.0 배포 (order-service #99에서 전환). `PAYMENT_EVENTS`와 payment 패키지(CM-2)는 결제 구현 때 추가.
+
 ---
 
 ## 2. product-service 담당
