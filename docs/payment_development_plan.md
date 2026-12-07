@@ -22,15 +22,17 @@
 | 만료 | READY 15분 만료 판단은 payment가 한다. `PROCESSING`·`UNKNOWN`은 만료시키지 않는다 (AGENTS.md 4-0 5행) |
 | UNKNOWN | PG 응답이 불확실하면 어떤 이벤트도 보내지 않고 보정 대상으로 남긴다. 자원 해제 금지 (AGENTS.md 4-0) |
 | 비밀값 | 토스 Secret Key는 환경변수로 받는다. 코드·설정·문서에 하드코딩하지 않는다 |
-| 스키마 기준안 | [payment_db_ddl_reference.sql](payment_db_ddl_reference.sql) → P-01에서 확정 |
+| 스키마 | [payment_db_ddl.sql](payment_db_ddl.sql) (#103) |
+| API | [payment_api_spec.md](payment_api_spec.md) (#103) |
+| 이벤트 | [payment_event_contract.md](payment_event_contract.md) (#103) |
+| READY 생성 (D-1) | `OrderCreated`를 받을 때 만든다. 결제 준비 조회 때 아직 없으면 `409 PAYMENT4090`, 프론트가 다시 조회한다 (#103) |
+| 토스 연동 (D-2) | 결제위젯 v2. `customerKey` = 계정 UUID. 사용자가 결제창을 닫거나 취소(`PAY_PROCESS_CANCELED`)하면 `READY`를 유지하고 이벤트를 보내지 않는다 (#103) |
+| 식별자·경로 (D-3) | 토스 `orderId` = `paymentId`(결제 UUID). `GET /api/v1/payments/orders/{orderId}`, `POST /api/v1/payments/{paymentId}/confirm`, `POST /api/v1/payments/{paymentId}/fail`, `GET /api/v1/payments/{paymentId}` (#103) |
 
 ## 결정 필요
 
 | # | 항목 | 관련 |
 |---|---|---|
-| D-1 | READY를 만드는 시점: `OrderCreated` 수신 시 / 결제창 진입(`/payments/ready`) 시. 결제창 진입 때 이벤트가 아직 안 왔을 때의 응답 | P-03 |
-| D-2 | 토스 연동 방식(결제위젯 / 결제창 SDK)과 프론트에 넘길 값(`orderId`, `amount`, `orderName`, `customerKey` 등) | P-04·05 |
-| D-3 | 결제 API 경로와 응답 형식 (`/api/v1/payments/...`) | P-05·06·11·12 |
 | D-4 | PG `UNKNOWN` 보정 주기와 최대 재조회 횟수, 끝내 모를 때의 처리 | P-10 |
 | D-5 | 부분 취소 금액 배분 (AGENTS.md 4-1 미결정, order O-21과 같은 결정) | P-08 이후 |
 
@@ -38,18 +40,19 @@
 
 | 키 | 단계 | 제목 | 내부 선행 | 결정·타 팀 선행 | 상태 | 이슈 |
 |---|---|---|---|---|---|---|
+| P-00 | 0. 설계 | docs : 결제 DB·API·이벤트 명세 정의 | - | - | 진행 | #103 |
 | P-01 | 1. 기반 | chore : payment 모듈 패키지·DDL·에러 코드 | - | - | 대기 | - |
 | P-02 | 1. 기반 | feat : 결제 이벤트 payload와 Outbox 릴레이 | P-01 | common-module(payment 패키지) | 대기 | - |
-| P-03 | 2. 결제 개시 | feat : OrderCreated 수신과 결제 대기(READY) 생성 | P-01·02 | D-1 | 결정 필요 | - |
-| P-04 | 3. 승인 | feat : 토스페이먼츠 클라이언트 (승인·취소·조회) | P-01 | D-2 | 결정 필요 | - |
-| P-05 | 3. 승인 | feat : 결제 승인 API | P-03·04 | D-2·3 | 결정 필요 | - |
-| P-06 | 3. 승인 | feat : 결제 실패 처리 API | P-03 | D-3 | 결정 필요 | - |
+| P-03 | 2. 결제 개시 | feat : OrderCreated 수신과 결제 대기(READY) 생성 | P-01·02 | - | 대기 | - |
+| P-04 | 3. 승인 | feat : 토스페이먼츠 클라이언트 (승인·취소·조회) | P-01 | - | 대기 | - |
+| P-05 | 3. 승인 | feat : 결제 승인 API | P-03·04 | - | 대기 | - |
+| P-06 | 3. 승인 | feat : 결제 실패 처리 API | P-03 | - | 대기 | - |
 | P-07 | 4. 만료 | feat : 미결제 15분 만료 | P-03 | - | 대기 | - |
 | P-08 | 5. 취소 | feat : OrderCancelRequested 처리 (READY 취소·전체 환불) | P-04·05 | - | 대기 | - |
 | P-09 | 5. 취소 | feat : 결제 승인과 취소 요청이 겹칠 때 환불 이어 처리 | P-05·08 | - | 대기 | - |
 | P-10 | 6. 보정 | feat : PG UNKNOWN 보정 | P-04·05 | D-4 | 결정 필요 | - |
-| P-11 | 7. 조회 | feat : 결제 조회 API | P-05 | D-3 | 결정 필요 | - |
-| P-12 | 7. 연동·운영 | chore : Gateway 결제 API 라우팅 | P-05 | D-3, gateway 담당 | 선행 필요 | - |
+| P-11 | 7. 조회 | feat : 결제 조회 API | P-05 | - | 대기 | - |
+| P-12 | 7. 연동·운영 | chore : Gateway 결제 API 라우팅 | P-05 | gateway 담당 | 선행 필요 | - |
 
 order 쪽 연결: O-18(결제 취소·환불 결과 처리)은 P-07·P-08 뒤에 진행한다.
 
@@ -61,9 +64,10 @@ order 쪽 연결: O-18(결제 취소·환불 결과 처리)은 P-07·P-08 뒤에
 payment 모듈의 테이블과 기본 구조를 만든다.
 
 #### changes
-- `docs/payment_db_ddl.sql` 확정 (`payment_db_ddl_reference.sql` 기준 검토 후 승격): `payments`, `payment_transactions`, `payment_outbox`, `payment_processed_events`
+- `docs/payment_db_ddl.sql`(#103 확정) 기준: `payments`, `payment_transactions`, `payment_outbox`, `payment_processed_events`
 - 엔티티·매퍼·저장소 (order 모듈과 같은 구조), `PaymentErrorCode` (`PAYMENT4000` 형식)
-- Testcontainers 초기화 스크립트에 결제 DDL 추가, 저장소 통합 테스트
+- Testcontainers 초기화 스크립트와 `docker-compose-local.yml` MySQL 초기화에 결제 DDL 추가, 저장소 통합 테스트
+- 에러 코드는 payment_api_spec.md 3장
 
 #### background
 - 결제 상태: `READY | PROCESSING | APPROVED | FAILED | EXPIRED | PARTIALLY_CANCELED | CANCELED`
@@ -89,11 +93,11 @@ payment 모듈의 테이블과 기본 구조를 만든다.
 
 #### changes
 - `order.events` Consumer (group `payment`), `payment_processed_events`로 멱등 처리
-- `READY` 생성: `amount = finalPaymentAmount`, `expires_at = 생성 + 15분`, 토스 `orderId` 발급
+- `READY` 생성: `amount = finalPaymentAmount`, `order_name = orderName`, `expires_at = orderedAt + 15분`, `payment_uuid` 발급(토스 `orderId`)
 - 같은 주문 중복 수신은 `order_uuid` 유니크로 막는다.
 
 #### background
-- D-1(READY 생성 시점, 이벤트 미도착 시 응답)을 먼저 정한다.
+- D-1 결정(#103): `OrderCreated` 수신 시 생성. 처리 규칙은 payment_event_contract.md 1-1
 
 ### P-04 · feat : 토스페이먼츠 클라이언트 (승인·취소·조회)
 
@@ -106,12 +110,13 @@ payment 모듈의 테이블과 기본 구조를 만든다.
 - `local` 프로필 대체 구현
 
 #### background
-- D-2(연동 방식)를 먼저 정한다.
+- D-2 결정(#103): 결제위젯 v2, 결제위젯 시크릿 키(`TOSS_PAYMENTS_SECRET_KEY`)
+- 토스 오류 코드를 결제 실패(`FAILED`)와 결과 모름(`UNKNOWN`)으로 나누는 표를 이 이슈에서 확정한다
 
 ### P-05 · feat : 결제 승인 API
 
 #### summary
-결제창 성공 리다이렉트 값을 받아 금액을 검증하고 토스 승인을 요청한다.
+`POST /api/v1/payments/{paymentId}/confirm`. 결제위젯 성공 리다이렉트 값을 받아 금액을 검증하고 토스 승인을 요청한다. (payment_api_spec.md 2-2)
 
 #### changes
 - 요청 금액과 `payments.amount` 비교, 본인 결제(`account_uuid`) 확인
@@ -122,10 +127,11 @@ payment 모듈의 테이블과 기본 구조를 만든다.
 ### P-06 · feat : 결제 실패 처리 API
 
 #### summary
-결제창 실패 리다이렉트를 받아 결제를 실패로 끝내고 `PaymentFailed`를 발행한다.
+`POST /api/v1/payments/{paymentId}/fail`. 결제위젯 실패 리다이렉트를 받아 결제를 실패로 끝내고 `PaymentFailed`를 발행한다. (payment_api_spec.md 2-3)
 
 #### changes
-- `READY`인 결제만 `FAILED` + `PaymentFailed(failCode, failMessage)`
+- `PAY_PROCESS_CANCELED`(사용자 취소)는 `READY` 유지, 이벤트 없음 (#103 결정)
+- 그 밖의 코드는 `READY`인 결제만 `FAILED` + `PaymentFailed(failCode, failMessage)`
 - 이미 끝난 결제에 대한 실패 요청은 상태를 바꾸지 않는다.
 
 ### P-07 · feat : 미결제 15분 만료
@@ -173,7 +179,7 @@ payment 모듈의 테이블과 기본 구조를 만든다.
 ### P-11 · feat : 결제 조회 API
 
 #### summary
-구매자가 주문의 결제 상태와 영수증을 확인한다.
+구매자가 결제 상태와 영수증을 확인한다. 결제 준비 조회(`GET /api/v1/payments/orders/{orderId}`)와 결제 조회(`GET /api/v1/payments/{paymentId}`). (payment_api_spec.md 2-1·2-4)
 
 #### changes
 - 본인 결제만 조회, 결제수단·승인 시각·영수증 URL·취소 금액

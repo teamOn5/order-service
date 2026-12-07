@@ -19,7 +19,7 @@ Gateway는 아래 경로를 prefix 제거 없이 그대로 order-service로 보�
 
 - 판매자, 내부 API는 Controller를 분리한다. 모두 각 모듈의 `presentation/controller`에 둔다.
 - 내부 API는 버전 없이 `/internal/{리소스}/**`를 쓴다. Gateway 라우트에 넣지 않으므로 외부에 노출되지 않는다.
-- 결제 API(`/api/v1/payments/**`)는 payment 모듈의 `PaymentController`에 둔다. 세부 경로는 결제 백로그에서 확정한다.
+- 결제 API(`/api/v1/payments/**`)는 payment 모듈의 `PaymentController`에 둔다. 세부 경로는 [payment_api_spec.md](payment_api_spec.md)를 따른다.
 
 ### 인증 헤더
 

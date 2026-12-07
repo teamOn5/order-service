@@ -20,6 +20,9 @@ MSA 프로젝트(teamOn5)의 ORDER 서버. Java + Spring Boot, 모듈별 레이�
 | [docs/git-workflow.md](docs/git-workflow.md) | 이슈 발행, 브랜치, 커밋 메시지, 커밋 전 검수, PR 템플릿, CI/CD | 이슈·커밋·push·PR을 요청받았을 때 (반드시) |
 | [docs/order_db_ddl.sql](docs/order_db_ddl.sql) | order 모듈 테이블 DDL 기준 | 엔티티·저장소 작업 |
 | [docs/order_event_contract.md](docs/order_event_contract.md) | 발행·수신 이벤트 payload와 시나리오 | Kafka·Outbox 작업 |
+| [docs/payment_db_ddl.sql](docs/payment_db_ddl.sql) | payment 모듈 테이블 DDL 기준 | 결제 엔티티·저장소 작업 |
+| [docs/payment_api_spec.md](docs/payment_api_spec.md) | 결제 API 경로·요청·응답·에러 코드, 토스 결제위젯 흐름 | 결제 API 작업 |
+| [docs/payment_event_contract.md](docs/payment_event_contract.md) | payment 수신·발행 이벤트 payload와 처리 규칙 | 결제 Kafka·Outbox 작업 |
 | [docs/team_requests.md](docs/team_requests.md) | 타 서비스 담당자 요청(선행 작업 ID) | 외부 연동 작업, 선행 확인 |
 
 ## 빌드 및 실행

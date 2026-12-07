@@ -246,7 +246,7 @@
 
 ## 3. order 모듈이 수신을 기대하는 이벤트
 
-> payment 이벤트의 이름·필드는 결제 백로그(P-02)에서 common-event에 추가하며 확정한다. 아래는 order가 처리하기 위해 **최소한 필요한 필드**다.
+> payment 이벤트의 전체 payload와 발행 규칙은 [payment_event_contract.md](payment_event_contract.md)(#103)를 본다. 아래는 order가 처리하는 데 쓰는 필드다. common-event에는 결제 백로그 P-02에서 추가한다.
 
 ### 3-1. `payment.events`
 
@@ -254,7 +254,7 @@
 |---|---|---|
 | `PaymentApproved` | `paymentUuid`, `orderUuid`, `approvedAmount`, `method`, `approvedAt` | 금액이 `finalPaymentAmount`와 같은지 확인 → `PAID` + `OrderPaid` |
 | `PaymentFailed` | `paymentUuid`, `orderUuid`, `failCode`, `failMessage`, `failedAt` | `CANCELED` + `OrderCanceled(reason=PAYMENT_FAILED, wasPaid=false)` |
-| `PaymentCanceled` | `paymentUuid`, `orderUuid`, `cancelRequestUuid`(만료면 null), `cancelType`, `orderItemUuids`, `canceledAmount`, `reason`(`EXPIRED` \| `CANCEL_REQUESTED`), `canceledAt` | `CANCELED` / `PARTIALLY_CANCELED` + `OrderCanceled` |
+| `PaymentCanceled` | `paymentUuid`, `orderUuid`, `cancelRequestUuid`(만료면 null), `cancelType`, `orderItemUuids`(만료면 빈 배열), `canceledAmount`, `reason`(`EXPIRED` \| `CANCEL_REQUESTED`), `canceledAt` | `CANCELED` / `PARTIALLY_CANCELED` + `OrderCanceled` |
 | `PaymentCancelFailed` | `paymentUuid`, `orderUuid`, `cancelRequestUuid`, `failCode`, `failMessage`, `failedAt` | `status_before_cancel`로 복귀, 재고·쿠폰 유지, 사용자 알림 |
 
 - `PROCESSING` / PG `UNKNOWN` 상태에서는 payment가 어떤 이벤트도 보내지 않는다. order는 `CREATED`를 유지한다.
