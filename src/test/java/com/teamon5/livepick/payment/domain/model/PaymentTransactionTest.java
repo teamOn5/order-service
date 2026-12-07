@@ -36,7 +36,7 @@ class PaymentTransactionTest {
   }
 
   @Test
-  void 취소_거래는_원_승인_거래와_취소_요청_키와_대상_상품을_남긴다() {
+  void 취소_거래는_원_승인_거래와_취소_요청_키와_대상_상품을_남기고_취소_요청_키를_멱등_키로_쓴다() {
     UUID cancelRequest = UUID.randomUUID();
     List<UUID> items = new ArrayList<>(List.of(UUID.randomUUID(), UUID.randomUUID()));
 
@@ -48,6 +48,7 @@ class PaymentTransactionTest {
     assertThat(transaction.getStatus()).isEqualTo(PaymentTransactionStatus.PROCESSING);
     assertThat(transaction.getParentTransactionId()).isEqualTo(APPROVE_TRANSACTION_ID);
     assertThat(transaction.getCancelRequestUuid()).isEqualTo(cancelRequest);
+    assertThat(transaction.getIdempotencyKey()).isEqualTo(cancelRequest.toString());
     assertThat(transaction.getOrderItemUuids()).hasSize(2);
     assertThat(transaction.getCancelReason()).isEqualTo("구매자 취소");
   }

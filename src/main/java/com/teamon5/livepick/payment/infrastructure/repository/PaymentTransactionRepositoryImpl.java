@@ -1,5 +1,7 @@
 package com.teamon5.livepick.payment.infrastructure.repository;
 
+import com.teamon5.livepick.payment.domain.enums.PaymentTransactionStatus;
+import com.teamon5.livepick.payment.domain.enums.PaymentTransactionType;
 import com.teamon5.livepick.payment.domain.model.PaymentTransaction;
 import com.teamon5.livepick.payment.domain.repository.PaymentTransactionRepository;
 import com.teamon5.livepick.payment.infrastructure.mysql.mapper.PaymentTransactionEntityMapper;
@@ -25,6 +27,19 @@ public class PaymentTransactionRepositoryImpl implements PaymentTransactionRepos
   @Override
   public Optional<PaymentTransaction> findByTransactionUuid(UUID transactionUuid) {
     return paymentTransactionJpaRepository.findByTransactionUuid(transactionUuid)
+        .map(PaymentTransactionEntityMapper::toDomain);
+  }
+
+  @Override
+  public Optional<PaymentTransaction> findByCancelRequestUuid(UUID cancelRequestUuid) {
+    return paymentTransactionJpaRepository.findByCancelRequestUuid(cancelRequestUuid)
+        .map(PaymentTransactionEntityMapper::toDomain);
+  }
+
+  @Override
+  public Optional<PaymentTransaction> findSucceededApproval(Long paymentId) {
+    return paymentTransactionJpaRepository.findFirstByPaymentIdAndTypeAndStatus(paymentId,
+            PaymentTransactionType.APPROVE, PaymentTransactionStatus.SUCCEEDED)
         .map(PaymentTransactionEntityMapper::toDomain);
   }
 }
