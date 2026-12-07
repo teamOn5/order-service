@@ -43,5 +43,7 @@ payment:
     enabled: false
   pending-cancel:
     enabled: false
+  reconciliation:
+    enabled: false
   toss:
     secret-key: test_sk_dummy
