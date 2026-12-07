@@ -97,3 +97,24 @@ CREATE TABLE payment_processed_events (
     processed_at          DATETIME(6)  NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     PRIMARY KEY (event_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='payment 모듈 수신 이벤트 멱등 로그';
+
+-- 5. 승인 중(PROCESSING)에 받은 주문 취소 요청 — 승인이 끝나면 스케줄러가 이어서 처리한다 (P-12)
+CREATE TABLE payment_pending_cancels (
+    id                    BIGINT       NOT NULL AUTO_INCREMENT,
+    payment_id            BIGINT       NOT NULL,
+    cancel_request_uuid   CHAR(36)     NOT NULL COMMENT 'OrderCancelRequested.cancelRequestUuid',
+    cancel_type           VARCHAR(20)  NOT NULL COMMENT 'FULL | PARTIAL',
+    order_item_uuids      JSON         NOT NULL COMMENT '결과 이벤트에 그대로 돌려준다',
+    refund_amount         BIGINT       NOT NULL COMMENT 'order가 계산한 환불 요청 금액 (기록용)',
+    reason                VARCHAR(50)  NULL     COMMENT 'OrderCancelRequested.reason (토스 cancelReason 문구 선택)',
+    status                VARCHAR(20)  NOT NULL COMMENT 'WAITING | DONE',
+    processed_at          DATETIME(6)  NULL,
+    version               BIGINT       NOT NULL DEFAULT 0,
+    created_at            DATETIME(6)  NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    updated_at            DATETIME(6)  NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_payment_pending_cancel_request (cancel_request_uuid) COMMENT '같은 취소 요청을 두 번 저장하지 않음',
+    KEY idx_payment_pending_cancel_status (status, id) COMMENT '대기 요청 처리 스케줄러',
+    CONSTRAINT fk_payment_pending_cancel_payment FOREIGN KEY (payment_id) REFERENCES payments (id),
+    CONSTRAINT ck_payment_pending_cancel_amount CHECK (refund_amount >= 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='승인 중 받은 취소 요청';
