@@ -68,3 +68,32 @@ Content-Type: application/json
 {
   "amount": 58000
 }
+
+### [실패] 사용자가 결제창을 닫음 (200, status = READY 유지, 다시 결제 가능)
+POST {{host}}/api/v1/payments/{{paymentId}}/fail
+X-Account-Id: {{accountId}}
+Content-Type: application/json
+
+{
+  "code": "PAY_PROCESS_CANCELED",
+  "message": "사용자에 의해 결제가 취소되었습니다."
+}
+
+### [실패] 결제 실패 (200, READY였으면 status = FAILED, 주문은 취소됨)
+POST {{host}}/api/v1/payments/{{paymentId}}/fail
+X-Account-Id: {{accountId}}
+Content-Type: application/json
+
+{
+  "code": "PAY_PROCESS_ABORTED",
+  "message": "결제가 중단되었습니다."
+}
+
+### [실패] code 없음 (400 COMMON4000)
+POST {{host}}/api/v1/payments/{{paymentId}}/fail
+X-Account-Id: {{accountId}}
+Content-Type: application/json
+
+{
+  "message": "code 없음"
+}

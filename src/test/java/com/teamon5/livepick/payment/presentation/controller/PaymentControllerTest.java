@@ -17,6 +17,7 @@ import com.msa.common.core.error.CommonErrorCode;
 import com.msa.common.web.exception.GlobalExceptionHandler;
 import com.teamon5.livepick.payment.application.dto.PaymentConfirmResult;
 import com.teamon5.livepick.payment.application.facade.PaymentConfirmFacade;
+import com.teamon5.livepick.payment.application.facade.PaymentFailureFacade;
 import com.teamon5.livepick.payment.application.service.PaymentQueryService;
 import com.teamon5.livepick.payment.domain.enums.PaymentStatus;
 import com.teamon5.livepick.payment.domain.exception.PaymentErrorCode;
@@ -37,8 +38,9 @@ class PaymentControllerTest {
 
   private final PaymentQueryService service = mock(PaymentQueryService.class);
   private final PaymentConfirmFacade facade = mock(PaymentConfirmFacade.class);
+  private final PaymentFailureFacade failureFacade = mock(PaymentFailureFacade.class);
   private final MockMvc mockMvc = MockMvcBuilders
-      .standaloneSetup(new PaymentController(service, facade))
+      .standaloneSetup(new PaymentController(service, facade, failureFacade))
       .setControllerAdvice(new GlobalExceptionHandler())
       .build();
 
@@ -166,6 +168,38 @@ class PaymentControllerTest {
         .andExpect(status().isBadRequest());
 
     verifyNoInteractions(facade);
+  }
+
+  @Test
+  void 실패_알림은_코드와_메시지를_넘기고_현재_상태를_200으로_응답한다() throws Exception {
+    Payment payment = payment(PaymentStatus.FAILED);
+    when(failureFacade.fail(ACCOUNT, payment.getPaymentUuid(), "PAY_PROCESS_ABORTED", "중단"))
+        .thenReturn(payment);
+
+    mockMvc.perform(post("/api/v1/payments/{paymentId}/fail", payment.getPaymentUuid())
+            .header("X-Account-Id", ACCOUNT)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"code\":\"PAY_PROCESS_ABORTED\",\"message\":\"중단\"}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.paymentId").value(payment.getPaymentUuid().toString()))
+        .andExpect(jsonPath("$.data.orderId").value(ORDER.toString()))
+        .andExpect(jsonPath("$.data.status").value("FAILED"));
+  }
+
+  @Test
+  void 실패_알림의_code가_없거나_메시지가_500자를_넘으면_400으로_거절한다() throws Exception {
+    mockMvc.perform(post("/api/v1/payments/{paymentId}/fail", UUID.randomUUID())
+            .header("X-Account-Id", ACCOUNT)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"message\":\"중단\"}"))
+        .andExpect(status().isBadRequest());
+    mockMvc.perform(post("/api/v1/payments/{paymentId}/fail", UUID.randomUUID())
+            .header("X-Account-Id", ACCOUNT)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"code\":\"X\",\"message\":\"" + "m".repeat(501) + "\"}"))
+        .andExpect(status().isBadRequest());
+
+    verifyNoInteractions(failureFacade);
   }
 
   private ResultActions confirm(UUID paymentId, String body) throws Exception {
