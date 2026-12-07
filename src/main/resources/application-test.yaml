@@ -41,5 +41,7 @@ payment:
       enabled: false
   expiration:
     enabled: false
+  pending-cancel:
+    enabled: false
   toss:
     secret-key: test_sk_dummy
