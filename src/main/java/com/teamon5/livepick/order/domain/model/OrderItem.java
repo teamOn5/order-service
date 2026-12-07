@@ -57,6 +57,18 @@ public class OrderItem {
     return item;
   }
 
+  public static OrderItem restore(Long id, UUID orderItemUuid, UUID productUuid,
+      UUID optionCombinationUuid, UUID cartItemUuid, PurchaseSource purchaseSource,
+      ProductSnapshot product, long regularUnitPrice, long saleUnitPrice, int quantity,
+      long couponDiscountAmount, OrderItemStatus status) {
+    OrderItem item = new OrderItem(orderItemUuid, productUuid, optionCombinationUuid,
+        cartItemUuid, purchaseSource, product, regularUnitPrice, saleUnitPrice, quantity,
+        couponDiscountAmount);
+    item.id = id;
+    item.status = Objects.requireNonNull(status);
+    return item;
+  }
+
   void changeStatus(OrderItemStatus status) {
     this.status = Objects.requireNonNull(status);
   }

@@ -1,6 +1,6 @@
 # order-service 개발 계획 · 이슈 백로그
 
-> order 모듈(주문) 담당 범위. payment 모듈은 payment 담당이 헥사고날로 별도 진행한다.
+> order 모듈(주문) 백로그. 결제(payment 모듈)는 [payment_development_plan.md](payment_development_plan.md)의 P-xx 백로그로 진행한다.
 
 ## 운영 규칙
 
@@ -16,8 +16,8 @@
 |---|---|
 | 라우팅 | live·coupon과 같은 경로 직접 라우팅: `/api/v1/orders/**`, `/api/v1/seller/shops/{shopId}/orders/**` (서비스 ID prefix·StripPrefix 없음) |
 | 내부 API | `/internal/orders/**` (버전 없음) |
-| api-docs | `/api/order-service/v3/api-docs` |
-| 패키지 | order 모듈은 모듈별 레이어드(`presentation/application/domain/infrastructure`), payment는 payment 담당이 헥사고날 |
+| api-docs | `/api/order/v3/api-docs` |
+| 패키지 | order·payment 모듈 모두 모듈별 레이어드(`presentation/application/domain/infrastructure`) (#101) |
 
 ## 백로그
 
@@ -26,27 +26,27 @@
 | O-01 | 0. 기반 | docs : 패키지 구조를 live·coupon 모듈별 레이어드 구조로 정렬 | - | - | 완료 | #10 |
 | O-02 | 0. 기반 | chore : 주문 모듈 패키지 뼈대와 로컬 개발 환경 구성 | O-01 | - | 완료 | #14 |
 | O-03 | 0. 기반 | ci : 운영 배포용 docker compose 추가 및 배포 워크플로우 정리 | O-02 | - | 완료 | #16 |
-| O-04 | 1. 도메인·영속 | feat : 주문 도메인 모델·VO 정의 | O-02 | - | 진행 | #18 |
-| O-05 | 1. 도메인·영속 | feat : 주문 JPA 엔티티·매퍼·저장소 정의 | O-04 | - | 대기 | - |
-| O-06 | 1. 도메인·영속 | feat : 주문 쿠폰·보상·Outbox 도메인 모델과 JPA 엔티티 정의 | O-04 | - | 대기 | - |
-| O-07 | 1. 도메인·영속 | test : Testcontainers 통합·동시성 테스트 도입 | O-05 | - | 대기 | - |
-| O-08 | 2. 조회 | feat : 내 주문 목록·상세 조회 API | O-05 | - | 대기 | - |
-| O-09 | 2. 조회 | feat : 판매자 주문 목록·상세 조회 API | O-05 | - | 대기 | - |
-| O-10 | 3. 주문 생성 | feat : 주문 생성용 상품·쇼핑몰·배송지 조회 연동 | O-02 | PR-3·4·5, SH-1·2, US-1 | 선행 필요 | - |
-| O-11 | 3. 주문 생성 | feat : 재고 예약·해제 연동 | O-02 | PR-1·2 | 선행 필요 | - |
-| O-12 | 3. 주문 생성 | feat : 쿠폰 할인 계산·예약·해제 연동 | O-06 | CP-1·2 | 선행 필요 | - |
-| O-13 | 3. 주문 생성 | feat : 주문 생성 API | O-10·11·12 | - | 대기 | - |
-| O-14 | 3. 주문 생성 | feat : 동기 원복 실패 보상 재시도 스케줄러 | O-06·11·12 | - | 대기 | - |
-| O-15 | 4. 이벤트 | feat : 주문 이벤트 Outbox 저장·Kafka 릴레이 (OrderCreated 발행) | O-06·13 | CM-1·3·4 | 선행 필요 | - |
-| O-16 | 4. 이벤트 | feat : 결제 승인·실패 이벤트 처리 | O-15 | PA-6, CM-2 | 선행 필요 | - |
-| O-17 | 5. 취소 | feat : 구매자 주문 취소 요청 API | O-15 | - | 대기 | - |
-| O-18 | 5. 취소 | feat : 결제 취소·환불 결과 이벤트 처리 | O-17 | PA-2·3·4 | 선행 필요 | - |
-| O-19 | 5. 취소 | feat : 판매자 쓰기 API 쇼핑몰 관리자 권한 확인 | - | GW-2(권장) | 대기 | - |
-| O-20 | 5. 취소 | feat : 판매자 주문 취소 API | O-17·19 | - | 대기 | - |
+| O-04 | 1. 도메인·영속 | feat : 주문 도메인 모델·VO 정의 | O-02 | - | 완료 | #18 |
+| O-05 | 1. 도메인·영속 | feat : 주문 JPA 엔티티·매퍼·저장소 정의 | O-04 | - | 완료 | #27 |
+| O-06 | 1. 도메인·영속 | feat : 주문 쿠폰·보상·Outbox 도메인 모델과 JPA 엔티티 정의 | O-04 | - | 완료 | #31 |
+| O-07 | 1. 도메인·영속 | test : Testcontainers 통합·동시성 테스트 도입 | O-05 | - | 완료 | #37 |
+| O-08 | 2. 조회 | feat : 내 주문 목록·상세 조회 API | O-05 | - | 완료 | #39 |
+| O-09 | 2. 조회 | feat : 판매자 주문 목록·상세 조회 API | O-05 | - | 완료 | #43 |
+| O-10 | 3. 주문 생성 | feat : 주문 생성용 상품·쇼핑몰·배송지 조회 연동 | O-02 | PR-3·4·5, SH-1·2, US-1 | 완료 | #48 |
+| O-11 | 3. 주문 생성 | feat : 재고 예약·해제 연동 | O-02 | PR-1·2 | 완료 | #52 |
+| O-12 | 3. 주문 생성 | feat : 쿠폰 할인 계산·예약·해제 연동 | O-06 | CP-1·2 | 완료 | #54 |
+| O-13 | 3. 주문 생성 | feat : 주문 생성 API | O-10·11·12 | - | 완료 | #59 |
+| O-14 | 3. 주문 생성 | feat : 동기 원복 실패 보상 재시도 스케줄러 | O-06·11·12 | - | 완료 | #67 |
+| O-15 | 4. 이벤트 | feat : 주문 이벤트 Outbox 저장·Kafka 릴레이 (OrderCreated 발행) | O-06·13 | CM-1·3·4 | 완료 (CM-1 로컬 payload로 선행) | #70 |
+| O-16 | 4. 이벤트 | feat : 결제 승인·실패 이벤트 처리 | O-15 | PA-6, CM-2 | 완료 (PA-6 로컬 payload로 선행) | #77 |
+| O-17 | 5. 취소 | feat : 구매자 주문 취소 요청 API | O-15 | - | 완료 | #83 |
+| O-18 | 5. 취소 | feat : 결제 취소·환불 결과 이벤트 처리 | O-17, P-10·11 | - | 선행 필요 | - |
+| O-19 | 5. 취소 | feat : 판매자 쓰기 API 쇼핑몰 관리자 권한 확인 | - | GW-2(권장) | 완료 | #88 |
+| O-20 | 5. 취소 | feat : 판매자 주문 취소 API | O-17·19 | - | 완료 | #90 |
 | O-21 | 5. 취소 | feat : 부분 취소 (정책 확정 후) | - | - | 보류 (4-1 부분 취소 정책) | - |
-| O-22 | 6. 배송 | feat : 판매자 송장 등록·배송 상태 변경 API | O-15·19 | - | 대기 | - |
+| O-22 | 6. 배송 | feat : 판매자 송장 등록·배송 상태 변경 API | O-15·19 | - | 완료 | #94 |
 | O-23 | 7. 연동·운영 | feat : 회원 탈퇴 시 주문 처리와 개인정보 마스킹 | - | - | 보류 (AU-1·2, 보존 기간) | - |
-| O-24 | 7. 연동·운영 | chore : Gateway 주문 API 라우팅 추가 | - | gateway 담당 | 선행 필요 | - |
+| O-24 | 7. 연동·운영 | chore : Gateway 주문 API 라우팅 추가 | - | gateway 담당 | 진행 | gateway-server#3 |
 
 권장 착수 순서: 0단계(O-01~03) → 1단계(O-04~07) → 2단계 조회(O-08·09) → 3단계 생성(타 팀 API는 local 대체 구현으로 먼저) → 4~6단계.
 
@@ -80,7 +80,7 @@ order-service 개발 지침을 live-service·coupon-service와 같은 모듈별 
 - `build.gradle`: `spring-cloud-starter-openfeign` 추가, `common-event` 의존성 추가
 - `@EnableFeignClients`를 `OrderServiceApplication`에 선언
 - `docker-compose-local.yml`(MySQL `order_db`, Redis, Kafka), `.env.example`, `spring.config.import`로 `.env` 읽기
-- `springdoc.api-docs.path`를 `/api/order-service/v3/api-docs`로 변경 (live·coupon 규칙)
+- `springdoc.api-docs.path`를 `/api/order/v3/api-docs`로 변경 (Gateway Swagger 카탈로그 경로)
 - `local` 프로필 `application-local.yaml`, `http/` 폴더
 - `docs/order_db_ddl.sql`을 로컬 MySQL 초기화 스크립트로 연결
 
@@ -417,10 +417,11 @@ gateway-server에 주문 API 라우팅을 추가한다. (gateway-server 저장�
 - live·coupon과 같은 경로 직접 라우팅 (prefix 제거 없음) → `lb://order-service`
   - 구매자 `/api/v1/orders/**`
   - 판매자 `/api/v1/seller/shops/*/orders/**`
-  - 결제 `/api/v1/payments/**` (payment 담당 확인)
-  - api-docs `/api/order-service/v3/api-docs`
+  - 결제 `/api/v1/payments/**` (결제 백로그 P-16)
+  - api-docs `/api/order/v3/api-docs`
 - `/order-service/**` prefix 라우트와 `/internal/**` 라우트는 만들지 않는다.
 
 #### background
 - live-service #36과 같은 방식이다.
+- 진행 상황: 구매자(`/api/v1/orders/**`) 라우트와 Swagger 카탈로그(`/api/order/v3/api-docs`)는 gateway-server develop에 있다. 판매자 라우트는 gateway-server#3으로 추가한다. 결제 라우트는 결제 API 경로 확정 후 추가한다(P-16).
 - 판매자 경로와 다른 서비스 판매자 경로(`/api/v1/seller/shops/*/lives/**` 등)가 겹치지 않는지 확인한다.

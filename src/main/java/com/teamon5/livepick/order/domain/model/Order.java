@@ -41,6 +41,7 @@ public class Order {
   private LocalDateTime paidAt;
   private LocalDateTime canceledAt;
   private final List<OrderShop> shops;
+  private Long version;
 
   private Order(UUID orderUuid, String orderNumber, UUID accountUuid, String idempotencyKey,
       OrderSource orderSource, String ordererName, Receiver receiver, List<OrderShop> shops,
@@ -74,6 +75,35 @@ public class Order {
     return order;
   }
 
+  // 저장 전에 주문번호가 다른 주문과 겹치면 같은 주문(같은 orderUuid로 잡은 예약)을 새 번호로 다시 만든다.
+  public Order renumber(String orderNumber) {
+    if (id != null) {
+      throw new IllegalStateException("저장된 주문은 주문번호를 바꿀 수 없습니다.");
+    }
+    Order order = new Order(orderUuid, orderNumber, accountUuid, idempotencyKey, orderSource,
+        ordererName, receiver, shops, orderedAt);
+    order.status = status;
+    return order;
+  }
+
+  public static Order restore(Long id, UUID orderUuid, String orderNumber, UUID accountUuid,
+      String idempotencyKey, OrderSource orderSource, OrderStatus status,
+      OrderStatus statusBeforeCancel, UUID cancelRequestUuid, long totalRefundedAmount,
+      String ordererName, Receiver receiver, List<OrderShop> shops, LocalDateTime orderedAt,
+      LocalDateTime paidAt, LocalDateTime canceledAt, Long version) {
+    Order order = new Order(orderUuid, orderNumber, accountUuid, idempotencyKey, orderSource,
+        ordererName, receiver, shops, orderedAt);
+    order.id = id;
+    order.status = Objects.requireNonNull(status);
+    order.statusBeforeCancel = statusBeforeCancel;
+    order.cancelRequestUuid = cancelRequestUuid;
+    order.totalRefundedAmount = totalRefundedAmount;
+    order.paidAt = paidAt;
+    order.canceledAt = canceledAt;
+    order.version = version;
+    return order;
+  }
+
   // 취소 요청 중에 승인이 먼저 오면 payment가 이어서 환불하므로, 취소 요청 상태를 유지하고 복귀 지점만 PAID로 바꾼다.
   public void markPaid(LocalDateTime now) {
     if (status == OrderStatus.CREATED) {
@@ -89,13 +119,33 @@ public class Order {
   }
 
   public void requestCancel(UUID cancelRequestUuid) {
+    if (status == OrderStatus.CANCEL_REQUESTED) {
+      throw new BusinessException(OrderErrorCode.CANCEL_ALREADY_REQUESTED);
+    }
     if (status != OrderStatus.CREATED && status != OrderStatus.PAID) {
       throw new BusinessException(OrderErrorCode.INVALID_ORDER_STATUS_TRANSITION);
+    }
+    if (shops.stream().anyMatch(OrderShop::isShippingStarted)) {
+      throw new BusinessException(OrderErrorCode.DELIVERY_ALREADY_STARTED);
     }
     this.statusBeforeCancel = status;
     this.cancelRequestUuid = Objects.requireNonNull(cancelRequestUuid);
     this.status = OrderStatus.CANCEL_REQUESTED;
     shops.forEach(shop -> shop.changeItemStatus(OrderItemStatus.CANCEL_REQUESTED));
+  }
+
+  // 결제가 끝난(PAID) 주문만 배송을 진행한다. 취소 요청 중이거나 취소된 주문은 발송할 수 없다.
+  public OrderShop updateDelivery(UUID orderShopUuid, DeliveryStatus target,
+      String courierCompany, String trackingNumber, LocalDateTime now) {
+    if (status != OrderStatus.PAID) {
+      throw new BusinessException(OrderErrorCode.INVALID_ORDER_STATUS_TRANSITION);
+    }
+    OrderShop shop = shops.stream()
+        .filter(candidate -> candidate.getOrderShopUuid().equals(orderShopUuid))
+        .findFirst()
+        .orElseThrow(() -> new BusinessException(OrderErrorCode.ORDER_NOT_FOUND));
+    shop.updateDelivery(target, courierCompany, trackingNumber, now);
+    return shop;
   }
 
   // 결제 실패·미결제 만료는 취소 요청 없이 오거나, 결제 전 취소 요청과 겹쳐 올 수 있다.
@@ -119,6 +169,11 @@ public class Order {
         paid ? DeliveryStatus.READY_FOR_SHIPPING : DeliveryStatus.BEFORE_PAYMENT));
     this.status = statusBeforeCancel;
     clearCancelRequest();
+  }
+
+  // 전체 취소 시 환불을 요청할 금액이다. 결제 전이면 0, 결제 후면 아직 환불하지 않은 결제액 전부다.
+  public long remainingPaidAmount() {
+    return wasPaid() ? finalPaymentAmount - totalRefundedAmount : 0L;
   }
 
   public boolean wasPaid() {
@@ -150,7 +205,8 @@ public class Order {
     this.cancelRequestUuid = null;
   }
 
-  private static void validateIdempotencyKey(String idempotencyKey) {
+  // 주문 생성은 외부 조회·예약 전에 키부터 확인하므로 공개한다.
+  public static void validateIdempotencyKey(String idempotencyKey) {
     if (idempotencyKey == null || idempotencyKey.isBlank()
         || idempotencyKey.length() > MAX_IDEMPOTENCY_KEY_LENGTH) {
       throw new BusinessException(OrderErrorCode.INVALID_IDEMPOTENCY_KEY);

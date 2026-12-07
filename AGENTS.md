@@ -14,11 +14,11 @@
     | 구매자 | `/api/v1/orders/**` | `OrderController` |
     | 판매자 | `/api/v1/seller/shops/{shopId}/orders/**` | `SellerOrderController` |
     | 내부(서비스 간) | `/internal/orders/**` | `InternalOrderController` |
-    | 결제 (payment 담당) | `/api/v1/payments/**` | payment 담당 결정 |
+    | 결제 | `/api/v1/payments/**` | `PaymentController` (경로 세부는 결제 백로그에서 확정) |
 
   - 내부 API(`/internal/orders/**`)는 Gateway 라우트에 넣지 않으므로 외부에 노출되지 않는다. 내부 API 경로는 live·coupon의 `/internal/v1/**`와 달리 **버전 없이 `/internal/{리소스}/**`** 를 쓴다.
   - `application.yaml`의 `server.forward-headers-strategy: framework`를 유지하고, `OpenApiConfig` 등에서 OpenAPI `servers` URL을 `/`로 강제 덮어쓰지 않는다.
-  - springdoc api-docs 경로는 live·coupon과 같은 규칙인 **`/api/order-service/v3/api-docs`** 를 쓰고, Gateway에 이 경로 라우트를 추가한다. (현재 `application.yaml`의 `/v3/api-docs`는 O-02에서 변경)
+  - springdoc api-docs 경로는 **`/api/order/v3/api-docs`** 를 쓴다. Gateway 통합 Swagger(`GatewayServiceCatalog`)가 이 경로로 order-service 문서를 가져온다.
 - **리소스 제한 (EC2 `t3.medium` 4GB RAM 공유):**
   - 컨테이너 메모리 제한 `384MB` 이하, JVM `-Xms128m -Xmx256m -XX:+UseG1GC` 기준으로 동작한다.
   - 실제로 사용하지 않는 무거운 스타터(예: `spring-boot-starter-data-mongodb`)는 `build.gradle`에 남기지 않는다.
@@ -31,17 +31,17 @@
 ---
 
 ## 2. 아키텍처 & 패키지 구조 (모듈별 레이어드 아키텍처)
-- order 모듈은 `live-service`, `coupon-service`와 같은 **모듈별 레이어드 아키텍처**를 따른다. 기능을 모듈(최상위 패키지)로 나누고, 각 모듈 안을 `presentation → application → domain` 레이어로 나눈다. 헥사고날(`port/in`, `port/out`)로 만들지 않는다.
-- **모듈 (order 담당 범위):**
+- order·payment 모듈은 `live-service`, `coupon-service`와 같은 **모듈별 레이어드 아키텍처**를 따른다. 기능을 모듈(최상위 패키지)로 나누고, 각 모듈 안을 `presentation → application → domain` 레이어로 나눈다. 헥사고날(`port/in`, `port/out`)로 만들지 않는다.
+- **모듈:**
   ```text
   com.teamon5.livepick
   ├── order              # 주문 루트: 생성·조회·상태 전이(결제·취소·배송). orders, order_shops, order_items
   ├── ordercoupon        # 주문 적용 쿠폰과 coupon-service 예약·확정·해제 연동. order_coupons
   ├── ordercompensation  # 동기 원복 실패 기록과 재시도. order_compensations
   ├── orderevent         # Outbox 저장·Kafka 릴레이, 수신 이벤트 멱등 처리. order_outbox, order_processed_events
-  └── payment            # payment 담당 소유 (order 작업 범위 밖)
+  └── payment            # 결제: 토스페이먼츠 승인·취소·만료, payment.events 발행. payments, payment_transactions, payment_outbox, payment_processed_events
   ```
-- **payment 모듈 구조:** payment 담당이 **헥사고날 아키텍처**로 개발한다. 아래 모듈 내부 구조와 "헥사고날 금지" 규칙은 order 모듈(`order`, `ordercoupon`, `ordercompensation`, `orderevent`)에만 적용하며, order 작업에서 payment 패키지 구조를 바꾸거나 맞추지 않는다.
+- **payment 모듈 구조:** order와 같은 담당이 개발하며, 아래 모듈 내부 구조와 레이어 규칙을 그대로 따른다. (이전 payment 담당의 헥사고날 결정은 담당 변경과 함께 폐기, #101) Outbox·멱등 처리는 payment 모듈 안에 따로 둔다(`payment_outbox`, `payment_processed_events`).
 - **모듈 내부 구조:**
   ```text
   {모듈}
@@ -66,10 +66,10 @@
       └── messaging         # Kafka Producer / Consumer
   ```
 - **레이어 규칙:** Service는 `domain/repository` 인터페이스에만 의존하고 JPA Entity·Spring Data 리포지토리를 직접 참조하지 않는다. `domain`은 프레임워크에 의존하지 않는다. JPA 연관관계(`@ManyToOne`, `@OneToMany`)를 쓰지 않고 ID로 참조한다. 다른 모듈 데이터는 그 모듈의 Service 인터페이스로만 가져온다. 엔티티는 `@Builder` 없이 정적 팩토리(`create`, 복원 `restore`)로 만든다.
-- **`order` ↔ `payment` 모듈 경계 (담당 개발자 분리):**
+- **`order` ↔ `payment` 모듈 경계:**
   - 한 서비스(`order-service`) 안의 패키지로만 나누지만, 서로 다른 서비스처럼 다룬다.
   - `order`는 `payment`의 `service`·`repository`·`entity`를 import하지 않으며, 그 반대도 마찬가지다. 두 모듈의 테이블을 JPA 연관관계로 묶거나 한 트랜잭션에서 함께 수정하지 않는다.
-  - **테이블 소유**: `payments`, `payment_transactions`, `payment_outbox`, `payment_processed_events` 등 결제 테이블은 payment 담당자 소유다. order 담당자(및 order 작업 중인 AI Agent)는 결제 테이블·엔티티·마이그레이션을 생성하거나 수정하지 않고, `docs/payment_db_ddl_reference.sql`은 연동 계약 참고용으로만 사용한다.
+  - **테이블 소유**: `payments`, `payment_transactions`, `payment_outbox`, `payment_processed_events`는 payment 모듈만 읽고 쓴다. order 모듈 코드에서 결제 테이블·엔티티를 다루지 않는다. 결제 DDL은 `docs/payment_db_ddl.sql`이다.
   - 모듈 간 통신은 **Outbox + Kafka 이벤트로만** 한다. (`order` → `order_outbox`, `payment` → `payment_outbox`) 같은 서비스라도 Spring 내부 이벤트나 직접 메서드 호출을 쓰지 않는다.
   - 공유가 필요한 것은 이벤트 페이로드(DTO)뿐이며, `common-event`의 `EventEnvelope`로 감싼다.
 - **계층 책임 분리:**
@@ -97,7 +97,7 @@
 ## 4. `order-service` 확정 비즈니스 정책 (`OQ-1` ~ `OQ-6`)
 - **배송지 (`OQ-1`):** 주소록 CRUD는 `user-service` 소유다. `order-service`는 `UserInternalClient`로 조회·검증한 뒤 `orders`에 불변 스냅샷만 저장한다. (`addressUuid`·`shippingAddress` 미지정 시 `GET /internal/users/{accountUuid}/addresses/default` 조회, 없으면 `400 ORDER4000`)
   - ⚠️ 현재 `user-service`에는 주소록 API가 없다. (`/internal/profiles`만 존재) 경로·응답 계약을 user-service 담당자와 확정하기 전까지 `UserInternalClient`는 계약 초안으로만 둔다.
-- **DDL (`OQ-2`):** `docs/order_db_ddl.sql`(order 모듈 전용)을 스키마 기준으로 관리한다. 결제 테이블은 `docs/payment_db_ddl_reference.sql`(참고용, payment 담당 소유)을 따른다. 노션 설계서 8장 DDL은 구버전이다.
+- **DDL (`OQ-2`):** `docs/order_db_ddl.sql`(order 모듈 전용)을 스키마 기준으로 관리한다. 결제 테이블은 `docs/payment_db_ddl.sql`(payment 모듈 전용)로 관리한다. 노션 설계서 8장 DDL은 구버전이다.
 - **결제 & 취소/환불 (`OQ-3`, `OQ-4`):**
   - PG는 **토스페이먼츠(TossPayments)** 를 사용한다.
   - `READY` 만료 TTL은 **15분**이며 만료 판단은 **`payment` 모듈이 소유**한다. (`order`는 만료 타이머를 두지 않음) 재고·쿠폰 서비스의 예약 만료는 이보다 길게 두는 최종 안전장치다.
@@ -109,22 +109,22 @@
   - **쿠폰은 `coupon-service` 단일 담당**이다. (플랫폼·판매자 쿠폰 모두 coupon-service에서 발행·예약·확정·해제, `CouponInternalClient` 하나만 호출) `shop-service`는 쇼핑몰 운영 상태 검증만 담당하며, 주문 흐름에서 shop-service 쿠폰 API를 호출하지 않는다.
   - 결제 승인·취소·장바구니(`CART`) 정리는 Outbox → Kafka 비동기 처리한다. `order.created`는 **결제 개시 신호**로만 쓰고 재고·쿠폰 예약에는 쓰지 않는다.
   - 아래 흐름을 기준으로 구현한다. (4-0 참고)
-  - Kafka 메시지는 `common-event`(`com.teamon5:common-event`, `v1.0.0` 배포됨)의 `EventEnvelope` 규격과 `EventJson` 직렬화를 사용한다. 이벤트 추가·발행·수신 방법은 `common-module/common-event/README.md`를 따른다.
+  - Kafka 메시지는 `common-event`(`com.teamon5:common-event`, order는 `v1.4.0` 사용)의 `EventEnvelope` 규격과 `EventJson` 직렬화를 사용한다. 이벤트 추가·발행·수신 방법은 `common-module/common-event/README.md`를 따른다.
   - 토픽은 도메인 단위(`order.events`, `payment.events`)이고 Kafka key는 `aggregateUuid`다. 구독자는 `eventType`으로 분기한다.
   - 판매자 매출 통계 API는 포함하지 않고 `order.paid` / `order.canceled` 원천 이벤트만 발행한다.
   - `auth.user.soft-deleted` 수신 시 `CREATED` 미결제 주문을 취소하고, 일반 운영 주문 데이터의 불필요한 수령인·프로필 정보는 즉시 마스킹·삭제하며 법정 보존 대상 거래기록만 분리 보관한다.
 
 ### 4-0. 주문·결제 이벤트 흐름 (확정)
-> 이벤트 이름·토픽·payload 필드는 **`docs/order_event_contract.md`** 를 따른다. 아래 표의 `order.created` 같은 표기는 `order.events` 토픽의 `OrderCreated` 이벤트를 뜻한다. (이벤트별 토픽 사용 금지)
+> 이벤트 이름·토픽·payload 필드는 **`docs/order_event_contract.md`**(order)와 **`docs/payment_event_contract.md`**(payment)를 따른다. 아래 표의 `order.created` 같은 표기는 `order.events` 토픽의 `OrderCreated` 이벤트를 뜻한다. (이벤트별 토픽 사용 금지)
 
 | 단계 | 트리거 | 처리 | 결과 |
 |---|---|---|---|
 | 1. 주문 생성 | 사용자 주문 요청 | `order`: 재고 `reserve`(동기 Feign) → 쿠폰 `reserve`(동기 Feign) | 둘 다 성공 시 주문 `CREATED` 저장 + `order.created` 발행 (같은 트랜잭션에 `order_outbox`) |
 | 1-1. 쿠폰 예약 실패 | 쿠폰 `reserve` 실패 | 이미 성공한 재고를 **동기 `release`로 즉시 원복**, 주문은 저장하지 않음 | 클라이언트에 4xx 응답. **취소 이벤트는 발행하지 않음** (`payment`가 모르는 주문이므로) |
 | 1-2. 동기 원복 실패 | 재고 `release` 실패 | `order_compensations`에 기록하고 재시도 (재고·쿠폰 서비스의 예약 만료가 최종 안전장치) | 로그·알림 |
-| 2. 결제 개시 | `order.created` 수신 | `payment`: 결제 건 `READY` 생성 | — (READY 생성 시점·`/payments/ready` 동작은 **payment 담당 결정**) |
+| 2. 결제 개시 | `order.created` 수신 | `payment`: 결제 건 `READY` 생성 | — (결제 준비 조회 때 READY가 아직 없으면 `409 PAYMENT4090`, 프론트가 다시 조회. `docs/payment_api_spec.md`) |
 | 3. 결제 성공 | PG 승인 | `payment`: `payment.approved` 발행 | `order`: `PAID` 전환 + `order.paid` 발행 → 재고·쿠폰 `confirm`, 장바구니 정리 |
-| 4. 결제 실패 | PG 실패(`/payments/fail`) | `payment`: `payment.failed` 발행 | `order`: `CANCELED` 전환 + `order.canceled` 발행 → 재고·쿠폰 `release` |
+| 4. 결제 실패 | PG 실패(`/payments/{paymentId}/fail`, 사용자 결제창 취소 `PAY_PROCESS_CANCELED`는 제외하고 READY 유지) 또는 승인 거절 | `payment`: `payment.failed` 발행 | `order`: `CANCELED` 전환 + `order.canceled` 발행 → 재고·쿠폰 `release` |
 | 5. 미결제 만료 | READY 15분 경과 | **`payment`가 만료 판단** → `payment.canceled`(reason=`EXPIRED`) 발행. `PROCESSING`/`UNKNOWN`이면 만료시키지 않음 | `order`: `CANCELED` + `order.canceled` 발행 → 재고·쿠폰 `release` |
 | 6. 주문 취소 요청 | 사용자 취소(결제 전·후 모두), 판매자 취소 승인 | `order`: `CANCEL_REQUESTED` 전환 + `order.cancel-requested` 발행 (부분 취소면 대상 `orderItem` 목록 포함). **이 시점에는 재고·쿠폰을 해제하지 않음** | `payment`가 수신 |
 | 6-1. 결제 쪽 취소 처리 | `order.cancel-requested` 수신 | `payment`: 결제 전이면 `READY` 취소, 결제 후면 PG 환불(전체/부분) → 성공 시 `payment.canceled` 발행 | `order`: `CANCELED` / `PARTIALLY_CANCELED` + `order.canceled` 발행 → 재고·쿠폰 `release`(결제 전) 또는 복원(결제 후) |
@@ -133,7 +133,7 @@
 - **원칙**: `order`는 스스로 만료시키거나 취소를 확정하지 않는다. 취소·만료의 확정은 항상 `payment` 이벤트(`payment.failed` / `payment.canceled`)를 받은 뒤에만 하며, `order.canceled`(재고·쿠폰 해제 신호)는 그때만 발행한다. 결제 진행 중 취소·만료가 겹쳐도 결제된 주문의 재고가 풀리지 않게 하기 위함이다.
 - 모든 Consumer는 `EventEnvelope`의 이벤트 ID로 **멱등 처리**한다. (중복 수신 시 상태 전이를 다시 하지 않음)
 - PG `UNKNOWN`은 위 흐름의 어느 이벤트도 발행하지 않고 보정 대상으로 남긴다. (자원 해제 금지 원칙 유지)
-- **payment 담당 결정 사항 (order는 결과 이벤트만 신뢰)**: READY 생성 시점과 `/payments/ready`의 이벤트 미도착 처리, 15분 만료 구현 방식, PG `UNKNOWN` 보정 주체·주기, 이벤트 이름(`payment.*`) 최종 확정.
+- **payment 모듈에서 결정할 사항 (order는 결과 이벤트만 신뢰, `docs/payment_development_plan.md`)**: 15분 만료 구현 방식, PG `UNKNOWN` 보정 주기. READY 생성 시점·토스 연동 방식·API 경로·이벤트 payload는 #103에서 확정(`docs/payment_api_spec.md`, `docs/payment_event_contract.md`).
 
 ### 4-1. 미결정 정책 (구현 전 확정 필요 · 추측 구현 금지)
 - [ ] 부분 취소 시 쿠폰 할인액 배분 방식 (아이템 금액 비율 안분 등)과 배송비 환불 기준

@@ -1,6 +1,8 @@
 package com.teamon5.livepick.order.domain.model;
 
+import static com.teamon5.livepick.order.domain.model.OrderFixtures.ACCOUNT_UUID;
 import static com.teamon5.livepick.order.domain.model.OrderFixtures.NOW;
+import static com.teamon5.livepick.order.domain.model.OrderFixtures.RECEIVER;
 import static com.teamon5.livepick.order.domain.model.OrderFixtures.directOrder;
 import static com.teamon5.livepick.order.domain.model.OrderFixtures.item;
 import static com.teamon5.livepick.order.domain.model.OrderFixtures.shop;
@@ -10,12 +12,16 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.msa.common.core.error.BusinessException;
 import com.teamon5.livepick.order.domain.enums.DeliveryStatus;
 import com.teamon5.livepick.order.domain.enums.OrderItemStatus;
+import com.teamon5.livepick.order.domain.enums.OrderSource;
 import com.teamon5.livepick.order.domain.enums.OrderStatus;
 import com.teamon5.livepick.order.domain.exception.OrderErrorCode;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.UUID;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 class OrderStatusTransitionTest {
 
@@ -55,12 +61,47 @@ class OrderStatusTransitionTest {
   }
 
   @Test
-  void 취소_요청_중이거나_취소된_주문은_다시_취소를_요청할_수_없다() {
+  void 취소_요청_중인_주문은_다시_취소를_요청할_수_없다() {
     Order order = newOrder();
     order.requestCancel(CANCEL_REQUEST);
 
     assertErrorCode(() -> order.requestCancel(UUID.randomUUID()),
+        OrderErrorCode.CANCEL_ALREADY_REQUESTED);
+  }
+
+  @Test
+  void 취소된_주문은_취소를_요청할_수_없다() {
+    Order order = newOrder();
+    order.cancelUnpaid(LATER);
+
+    assertErrorCode(() -> order.requestCancel(UUID.randomUUID()),
         OrderErrorCode.INVALID_ORDER_STATUS_TRANSITION);
+  }
+
+  @ParameterizedTest
+  @EnumSource(value = DeliveryStatus.class,
+      names = {"IN_DELIVERY", "DELIVERED", "RETURN_REQUESTED", "RETURNED"})
+  void 배송이_시작된_쇼핑몰_주문이_있으면_취소를_요청할_수_없다(DeliveryStatus started) {
+    OrderShop shipped = OrderShop.restore(1L, UUID.randomUUID(), UUID.randomUUID(), "쇼핑몰",
+        null, 0L, null, null, started, List.of(item(10_000L, 1, 0L)));
+    OrderShop ready = OrderShop.restore(2L, UUID.randomUUID(), UUID.randomUUID(), "쇼핑몰",
+        null, 0L, null, null, DeliveryStatus.READY_FOR_SHIPPING, List.of(item(5_000L, 1, 0L)));
+    Order order = Order.restore(10L, UUID.randomUUID(), "ORD1", ACCOUNT_UUID, "idem",
+        OrderSource.DIRECT, OrderStatus.PAID, null, null, 0L, null, RECEIVER,
+        List.of(shipped, ready), NOW, NOW, null, 0L);
+
+    assertErrorCode(() -> order.requestCancel(CANCEL_REQUEST),
+        OrderErrorCode.DELIVERY_ALREADY_STARTED);
+    assertThat(order.getStatus()).isEqualTo(OrderStatus.PAID);
+  }
+
+  @Test
+  void 환불_요청_금액은_결제_전이면_0이고_결제_후면_남은_결제액이다() {
+    Order unpaid = newOrder();
+    Order paid = paidOrder();
+
+    assertThat(unpaid.remainingPaidAmount()).isZero();
+    assertThat(paid.remainingPaidAmount()).isEqualTo(paid.getFinalPaymentAmount());
   }
 
   @Test

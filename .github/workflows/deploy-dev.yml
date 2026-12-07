@@ -48,6 +48,8 @@ jobs:
 
       - name: 5. G29 로컬 컨테이너 배포 (dev)
         shell: powershell -NoProfile -ExecutionPolicy Bypass -Command ". '{0}'"
+        env:
+          SPRING_DATA_MONGODB_URI: ${{ secrets.SPRING_DATA_MONGODB_URI }}
         run: |
           docker rm -f app-order-service 2>$null
           docker compose -f docker-compose.dev.yml down --remove-orphans

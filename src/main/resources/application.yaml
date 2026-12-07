@@ -33,6 +33,13 @@ spring:
       group-id: order-service
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+  cloud:
+    openfeign:
+      client:
+        config:
+          default:
+            connect-timeout: 2000
+            read-timeout: 3000
 
 eureka:
   client:
@@ -52,8 +59,20 @@ management:
     health:
       show-details: always
 
+order:
+  compensation:
+    retry:
+      enabled: ${ORDER_COMPENSATION_RETRY_ENABLED:true}
+      fixed-delay: 10s
+      batch-size: 50
+  outbox:
+    relay:
+      enabled: ${ORDER_OUTBOX_RELAY_ENABLED:true}
+      fixed-delay: 1s
+      batch-size: 100
+
 springdoc:
   api-docs:
-    path: /api/order-service/v3/api-docs
+    path: /api/order/v3/api-docs
   swagger-ui:
     path: /swagger-ui.html

@@ -195,8 +195,8 @@
 | `orderItemUuids` | List\<String\> | ✅ | 취소 대상. FULL이면 남은 전체 |
 | `refundAmount` | long | ✅ | **order가 계산한 환불 요청 금액** (결제 전 취소면 0). 계산 규칙은 `AGENTS.md` 4-1 확정 대기 |
 | `requestedBy` | String | ✅ | `BUYER` \| `SELLER` \| `SYSTEM` |
-| `reason` | String | ✅ | `BUYER_REQUEST` \| `SELLER_APPROVED_RETURN` \| `USER_WITHDRAWN` 등 |
-| `reasonDetail` | String | | 사용자 입력 사유 |
+| `reason` | String | ✅ | `BUYER_REQUEST` \| `SELLER_REQUEST`(판매자 직접 취소, `requestedBy=SELLER`) \| `SELLER_APPROVED_RETURN` \| `USER_WITHDRAWN` 등 |
+| `reasonDetail` | String | | 사용자 입력 사유. 판매자 취소(`SELLER_REQUEST`)는 항상 있음 |
 | `requestedAt` | Instant | ✅ | |
 
 ### 2-4. `OrderCanceled`
@@ -221,7 +221,7 @@
 | `canceledItems` | List\<OrderItemLine\> | ✅ | 이번에 취소된 상품만 |
 | `restoredCoupons` | List\<AppliedCoupon\> | ✅ | 되돌릴 쿠폰. 부분 취소 시 쿠폰 복원 여부는 `AGENTS.md` 4-1 확정 대기 (확정 전에는 FULL일 때만 포함) |
 | `refundedAmount` | long | ✅ | 결제 전 취소·실패·만료면 0 |
-| `reason` | String | ✅ | `PAYMENT_FAILED` \| `PAYMENT_EXPIRED` \| `BUYER_REQUEST` \| `SELLER_APPROVED_RETURN` \| `USER_WITHDRAWN` |
+| `reason` | String | ✅ | `PAYMENT_FAILED` \| `PAYMENT_EXPIRED` \| `BUYER_REQUEST` \| `SELLER_REQUEST` \| `SELLER_APPROVED_RETURN` \| `USER_WITHDRAWN` |
 | `cancelRequestUuid` | String | | `OrderCancelRequested`에서 시작된 취소면 그 키, 결제 실패·만료면 null |
 | `canceledAt` | Instant | ✅ | |
 
@@ -246,7 +246,7 @@
 
 ## 3. order 모듈이 수신을 기대하는 이벤트
 
-> payment 이벤트의 **이름·필드 최종 확정은 payment 담당**이다. 아래는 order가 처리하기 위해 **최소한 필요한 필드**다.
+> payment 이벤트의 전체 payload와 발행 규칙은 [payment_event_contract.md](payment_event_contract.md)(#103)를 본다. 아래는 order가 처리하는 데 쓰는 필드다. common-event에는 결제 백로그 P-15에서 추가한다.
 
 ### 3-1. `payment.events`
 
@@ -254,7 +254,7 @@
 |---|---|---|
 | `PaymentApproved` | `paymentUuid`, `orderUuid`, `approvedAmount`, `method`, `approvedAt` | 금액이 `finalPaymentAmount`와 같은지 확인 → `PAID` + `OrderPaid` |
 | `PaymentFailed` | `paymentUuid`, `orderUuid`, `failCode`, `failMessage`, `failedAt` | `CANCELED` + `OrderCanceled(reason=PAYMENT_FAILED, wasPaid=false)` |
-| `PaymentCanceled` | `paymentUuid`, `orderUuid`, `cancelRequestUuid`(만료면 null), `cancelType`, `orderItemUuids`, `canceledAmount`, `reason`(`EXPIRED` \| `CANCEL_REQUESTED`), `canceledAt` | `CANCELED` / `PARTIALLY_CANCELED` + `OrderCanceled` |
+| `PaymentCanceled` | `paymentUuid`, `orderUuid`, `cancelRequestUuid`(만료면 null), `cancelType`, `orderItemUuids`(만료면 빈 배열), `canceledAmount`, `reason`(`EXPIRED` \| `CANCEL_REQUESTED`), `canceledAt` | `CANCELED` / `PARTIALLY_CANCELED` + `OrderCanceled` |
 | `PaymentCancelFailed` | `paymentUuid`, `orderUuid`, `cancelRequestUuid`, `failCode`, `failMessage`, `failedAt` | `status_before_cancel`로 복귀, 재고·쿠폰 유지, 사용자 알림 |
 
 - `PROCESSING` / PG `UNKNOWN` 상태에서는 payment가 어떤 이벤트도 보내지 않는다. order는 `CREATED`를 유지한다.
@@ -294,7 +294,7 @@ OrderCreated → OrderCancelRequested → PaymentApproved(먼저 승인됨) → 
 → payment가 취소 요청을 이어서 환불 처리 → PaymentCanceled → OrderCanceled(wasPaid=true)
 ```
 
-마지막 시나리오에서 payment는 승인 직후 대기 중인 취소 요청을 환불로 처리해야 한다. **(payment 담당 확인 필요)**
+마지막 시나리오에서 payment는 승인 직후 대기 중인 취소 요청을 환불로 처리해야 한다. (결제 백로그 P-12)
 
 ---
 
@@ -303,7 +303,7 @@ OrderCreated → OrderCancelRequested → PaymentApproved(먼저 승인됨) → 
 | 대상 | 내용 |
 |---|---|
 | **common-module 담당** | `common-event`에 `order` · `payment` 도메인 패키지(payload record, `{도메인}EventType`)와 `EventTopics.ORDER_EVENTS = "order.events"`, `PAYMENT_EVENTS = "payment.events"` 추가 필요. common-module 배포(새 버전)가 선행돼야 각 서비스가 쓸 수 있다 |
-| **payment 담당** | 3-1 필드 충족, `cancelRequestUuid` 반환, `PaymentCancelFailed` 신설, 결제 중 취소가 겹칠 때의 처리, `payment` payload record 작성 |
+| **payment 모듈 (결제 백로그)** | 3-1 필드 충족, `cancelRequestUuid` 반환, `PaymentCancelFailed` 신설, 결제 중 취소가 겹칠 때의 처리, `payment` payload record 작성 |
 | **product 담당** | `OrderPaid`(재고 confirm, 장바구니 정리)와 `OrderCanceled`(`wasPaid`로 release/restore 구분) 구독. 재고 예약 키 = `orderUuid` |
 | **coupon 담당** | `OrderPaid`(사용 확정)와 `OrderCanceled`(해제/복원) 구독. 쿠폰 키 = `issuedCouponUuid` |
 | **notification 담당** | `OrderCreated`, `OrderPaid`, `OrderCanceled`, `OrderDeliveryUpdated` 구독 |

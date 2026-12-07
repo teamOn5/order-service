@@ -1,7 +1,7 @@
 -- =====================================================================
 -- order-service DDL 수정안 v3 — order 모듈 전용 (order_db, MySQL 8.0)
--- ※ 결제 테이블(payments 등)은 payment 담당자 소유이므로 이 파일에 포함하지 않는다.
---   참고안: docs/payment_db_ddl_reference.sql (order 담당자가 생성하지 않음)
+-- ※ 결제 테이블(payments 등)은 payment 모듈 소유라 이 파일에 포함하지 않는다.
+--   결제 테이블: docs/payment_db_ddl.sql
 -- 기준: 팀 ERD(주문 → 쇼핑몰별주문 → 주문상품 3단 구조) + AGENTS.md 확정 사항 + 타 서비스 ERD 대조 결과
 --   * order / payment 모듈은 서로 FK·JOIN 없이 UUID로만 참조하고, Outbox + Kafka 이벤트로만 통신
 --   * 재고·쿠폰은 reserve → confirm → release
@@ -61,6 +61,7 @@ CREATE TABLE orders (
     paid_at               DATETIME(6)  NULL,
     canceled_at           DATETIME(6)  NULL,
     completed_at          DATETIME(6)  NULL,
+    version               BIGINT       NOT NULL DEFAULT 0 COMMENT '낙관적 락. 결제 이벤트 처리와 취소 요청의 동시 상태 변경 방지',
     created_at            DATETIME(6)  NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     updated_at            DATETIME(6)  NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
     PRIMARY KEY (id),
@@ -163,7 +164,10 @@ CREATE TABLE order_coupons (
     coupon_name           VARCHAR(100) NOT NULL COMMENT '스냅샷',
     coupon_description    VARCHAR(500) NULL     COMMENT '스냅샷 (구 쿠폰상세설명)',
     discount_type         VARCHAR(10)  NOT NULL COMMENT 'FIXED | PERCENT 스냅샷',
-    discount_value        BIGINT       NOT NULL COMMENT '정액=원, 정률=% 스냅샷',
+    fixed_discount_amount BIGINT       NULL     COMMENT '정액 할인 금액(원) 스냅샷, 정률이면 NULL',
+    discount_rate         DECIMAL(5,2) NULL     COMMENT '정률(%) 스냅샷, 소수 둘째 자리까지, 정액이면 NULL',
+    max_discount_amount   BIGINT       NULL     COMMENT '정률 최대 할인액(원) 스냅샷, 상한이 없거나 정액이면 NULL',
+    minimum_order_amount  BIGINT       NOT NULL DEFAULT 0 COMMENT '최소 주문금액(원) 스냅샷',
     discount_amount       BIGINT       NOT NULL COMMENT '실제 적용 할인액 (구 쿠폰할인적용금액)',
     reservation_status    VARCHAR(20)  NOT NULL DEFAULT 'RESERVED' COMMENT 'RESERVED | CONFIRMED | RELEASED | RESTORED',
     created_at            DATETIME(6)  NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
@@ -173,7 +177,13 @@ CREATE TABLE order_coupons (
     KEY idx_order_coupons_order_shop (order_shop_id),
     CONSTRAINT fk_order_coupons_order FOREIGN KEY (order_id) REFERENCES orders (id),
     CONSTRAINT fk_order_coupons_order_shop FOREIGN KEY (order_shop_id) REFERENCES order_shops (id),
-    CONSTRAINT ck_order_coupons_discount CHECK (discount_amount >= 0 AND discount_value >= 0)
+    CONSTRAINT ck_order_coupons_discount CHECK (
+        discount_amount >= 0 AND minimum_order_amount >= 0
+        AND ((discount_type = 'FIXED' AND fixed_discount_amount > 0
+              AND discount_rate IS NULL AND max_discount_amount IS NULL)
+          OR (discount_type = 'PERCENT' AND fixed_discount_amount IS NULL
+              AND discount_rate > 0 AND discount_rate <= 100
+              AND (max_discount_amount IS NULL OR max_discount_amount > 0))))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='주문 적용 쿠폰';
 
 -- 5. 동기 보상 실패 재시도 (AGENTS 4-0 1-2: 주문 생성 중 재고·쿠폰 release Feign 실패 시 기록)

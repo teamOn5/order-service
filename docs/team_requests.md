@@ -28,11 +28,13 @@
 | # | 요청 | 비고 |
 |---|---|---|
 | CM-1 | `common-event`에 `order` 도메인 패키지 추가: `OrderEvent`, `OrderEventType`, payload record 5종(`OrderCreated` / `OrderPaid` / `OrderCancelRequested` / `OrderCanceled` / `OrderDeliveryUpdated`) + 공통 record(`OrderItemLine`, `AppliedCoupon`) | 필드는 `order_event_contract.md` 2장. PR은 order 담당이 올리고 리뷰 요청해도 됨 |
-| CM-2 | `payment` 도메인 패키지 자리 마련 (payload는 payment 담당 작성) | |
+| CM-2 | `payment` 도메인 패키지 자리 마련 (payload는 결제 백로그 P-15에서 작성) | |
 | CM-3 | `EventTopics`에 `ORDER_EVENTS = "order.events"`, `PAYMENT_EVENTS = "payment.events"` 추가 | |
 | CM-4 | 위 반영 후 `common-event` 새 버전 배포 | 각 서비스가 의존성 올려야 사용 가능 |
 
 **[회신]** order 담당이 CM-1·CM-3 PR을 직접 올려도 되는지, 배포 일정
+
+> 진행: CM-1·CM-4와 CM-3의 `ORDER_EVENTS`는 common-module#21로 반영, common-event 1.4.0 배포 (order-service #99에서 전환). `PAYMENT_EVENTS`와 payment 패키지(CM-2)는 결제 구현 때 추가.
 
 ---
 
@@ -100,6 +102,7 @@
 | SH-2 | **P0** | (PR-5) 배송비 정책을 shop이 가진다면 쇼핑몰별 배송비 정책 추가 | product 담당과 결정 |
 | SH-3 | P1 | **`shop_coupon`, `shop_coupon_issue` 처리 팀 합의** — 판매자 쿠폰이 coupon-service로 일원화되므로 주문에서 쓰지 않음 | ⚠️ 기존 `SellerShopCouponController` 등 코드 영향 |
 | SH-4 | P2 | 내부 API 경로 `/api/v1/internal/**` → `/internal/**` | T5 |
+| SH-5 | **P1** | 쇼핑몰 관리자 권한 조회 내부 API: `GET /api/v1/internal/shops/{shopUuid}/admins/{accountUuid}/permissions` → `{ "shopRole": "OWNER" }`, 관리자가 아니면 403 또는 404 | 판매자 주문 조회·취소·배송 처리 권한 확인 (order #88). live-service #59와 같은 계약 |
 
 **[회신]** SH-3 진행 방향 (coupon-service로 이관 / 폐기 / 주문 외 용도로 유지)
 
@@ -128,9 +131,9 @@
 
 ---
 
-## 7. payment 담당 (order-service 내 payment 모듈)
+## 7. payment 모듈 (order-service 내)
 
-> 결제 테이블·이벤트의 최종 결정은 payment 담당. 아래는 order가 동작하기 위해 필요한 **최소 계약**.
+> 2026-12-07부터 order 담당이 결제도 맡아 아래 항목은 팀 요청이 아니라 [결제 백로그](payment_development_plan.md)로 직접 진행한다(#101). 표는 order가 동작하기 위해 필요한 **최소 계약**으로 남긴다.
 
 | # | 요청 | 근거 |
 |---|---|---|
@@ -141,9 +144,9 @@
 | PA-5 | **결제 승인과 취소 요청이 겹칠 때**: 승인 직후 대기 중인 취소 요청을 환불로 이어서 처리 | 계약 4장 마지막 시나리오 |
 | PA-6 | 이벤트는 `payment.events` 토픽, aggregateType `PAYMENT`, key `paymentUuid`, payload에 `orderUuid` 필수 | 계약 0장 |
 
-참고안: `docs/payment_db_ddl_reference.sql` (생성하지 않음, 참고용)
+확정 명세(#103): `docs/payment_db_ddl.sql`, `docs/payment_api_spec.md`, `docs/payment_event_contract.md`
 
-**[회신]** PA-1 처리 방식, 이벤트 이름 최종 확정, PA-5 가능 여부
+대응: PA-1 → P-04, PA-2 → P-10, PA-3·4 → P-11, PA-5 → P-12, PA-6 → P-03
 
 ---
 
@@ -151,7 +154,7 @@
 
 | # | 우선 | 요청 | 이유 |
 |---|---|---|---|
-| GW-1 | **P0** | 주문 라우트 추가 (live·coupon과 같은 경로 직접 라우팅): `/api/v1/orders/**`, `/api/v1/seller/shops/*/orders/**`, `/api/v1/payments/**`, api-docs `/api/order-service/v3/api-docs` → `lb://order-service`. `/order-service/**` prefix 라우트와 `/internal/**` 라우트는 만들지 않음 | 내부 API(`/internal/orders/**`)를 외부에 노출하지 않기 위함 |
+| GW-1 | **P0** | 주문 라우트 추가 (live·coupon과 같은 경로 직접 라우팅): `/api/v1/orders/**`, `/api/v1/seller/shops/*/orders/**`, `/api/v1/payments/**`, api-docs `/api/order/v3/api-docs` → `lb://order-service`. `/order-service/**` prefix 라우트와 `/internal/**` 라우트는 만들지 않음 | 내부 API(`/internal/orders/**`)를 외부에 노출하지 않기 위함. 진행: 구매자 라우트·Swagger 카탈로그 반영, 판매자 라우트 gateway-server#3, 결제 라우트 미정 |
 | GW-2 | P1 | **`X-User-Role`** 헤더 주입 (BUYER / SELLER / MANAGER) | 판매자 주문·배송 API 권한 검증. 현재 `X-Account-Id`, `X-Internal-Token`만 있음 |
 | GW-3 | P2 | user-service 이름 변경(`user-profile-service`)에 맞춘 라우트 PR #2 머지 여부 | gateway-server PR #2 |
 
