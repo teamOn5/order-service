@@ -15,6 +15,7 @@ services:
     volumes:
       - mysql-data:/var/lib/mysql
       - ./docs/order_db_ddl.sql:/docker-entrypoint-initdb.d/01-order_db_ddl.sql:ro
+      - ./docs/payment_db_ddl.sql:/docker-entrypoint-initdb.d/02-payment_db_ddl.sql:ro
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
       interval: 10s

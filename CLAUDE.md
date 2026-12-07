@@ -38,7 +38,7 @@ MSA 프로젝트(teamOn5)의 ORDER 서버. Java + Spring Boot, 모듈별 레이�
 - 테스트는 `test` 프로필(`src/main/resources/application-test.yaml`)로 외부 인프라 없이 컨텍스트를 띄운다.
 - 통합·동시성 테스트(`MySqlIntegrationTest` 상속)는 Testcontainers로 MySQL을 띄우므로 `./gradlew test` 전에 Docker가 켜져 있어야 한다.
 - CI(`.github/workflows/ci.yml`)는 push/PR마다 `./gradlew clean build`를 실행한다.
-- 로컬 개발: `.env.example`을 `.env`로 복사하고 `docker compose -f docker-compose-local.yml up -d`로 MySQL·Redis·Kafka를 띄운다. MySQL은 처음 뜰 때 `docs/order_db_ddl.sql`로 테이블을 만든다(DDL을 바꾸면 `down -v`로 볼륨을 지우고 다시 띄운다). 앱은 `spring.config.import`로 루트의 `.env`를 읽는다. `.env`는 커밋하지 않는다.
+- 로컬 개발: `.env.example`을 `.env`로 복사하고 `docker compose -f docker-compose-local.yml up -d`로 MySQL·Redis·Kafka를 띄운다. MySQL은 처음 뜰 때 `docs/order_db_ddl.sql`, `docs/payment_db_ddl.sql`로 테이블을 만든다(DDL을 바꾸면 `down -v`로 볼륨을 지우고 다시 띄운다). 앱은 `spring.config.import`로 루트의 `.env`를 읽는다. `.env`는 커밋하지 않는다.
 - 운영 배포 compose(`docker-compose.prod.yml`)는 O-03에서 추가한다.
 
 ## 기술 스택

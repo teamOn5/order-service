@@ -1,0 +1,30 @@
+package com.teamon5.livepick.payment.infrastructure.repository;
+
+import com.teamon5.livepick.payment.domain.model.PaymentTransaction;
+import com.teamon5.livepick.payment.domain.repository.PaymentTransactionRepository;
+import com.teamon5.livepick.payment.infrastructure.mysql.mapper.PaymentTransactionEntityMapper;
+import com.teamon5.livepick.payment.infrastructure.mysql.repository.PaymentTransactionJpaRepository;
+import java.util.Optional;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Repository;
+
+@Repository
+@RequiredArgsConstructor
+public class PaymentTransactionRepositoryImpl implements PaymentTransactionRepository {
+
+  private final PaymentTransactionJpaRepository paymentTransactionJpaRepository;
+
+  // 같은 취소 요청의 중복 거래(cancel_request_uuid 유니크 위반)를 커밋 전에 드러내려고 바로 flush한다.
+  @Override
+  public PaymentTransaction save(PaymentTransaction transaction) {
+    return PaymentTransactionEntityMapper.toDomain(paymentTransactionJpaRepository.saveAndFlush(
+        PaymentTransactionEntityMapper.toEntity(transaction)));
+  }
+
+  @Override
+  public Optional<PaymentTransaction> findByTransactionUuid(UUID transactionUuid) {
+    return paymentTransactionJpaRepository.findByTransactionUuid(transactionUuid)
+        .map(PaymentTransactionEntityMapper::toDomain);
+  }
+}
