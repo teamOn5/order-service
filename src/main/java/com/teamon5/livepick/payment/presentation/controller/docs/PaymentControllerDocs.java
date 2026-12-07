@@ -3,6 +3,7 @@ package com.teamon5.livepick.payment.presentation.controller.docs;
 import com.msa.common.web.response.ApiResponse;
 import com.teamon5.livepick.payment.presentation.dto.PaymentConfirmRequest;
 import com.teamon5.livepick.payment.presentation.dto.PaymentConfirmResponse;
+import com.teamon5.livepick.payment.presentation.dto.PaymentDetailResponse;
 import com.teamon5.livepick.payment.presentation.dto.PaymentFailRequest;
 import com.teamon5.livepick.payment.presentation.dto.PaymentFailResponse;
 import com.teamon5.livepick.payment.presentation.dto.PaymentPrepareResponse;
@@ -33,6 +34,22 @@ public interface PaymentControllerDocs {
   ResponseEntity<ApiResponse<PaymentPrepareResponse>> getPaymentForOrder(
       @Parameter(description = "로그인 계정 ID (Gateway가 전달)") UUID accountId,
       @Parameter(description = "주문 ID") UUID orderId);
+
+  @Operation(summary = "결제 조회",
+      description = "결제 상태, 결제수단, 영수증, 누적 환불 금액을 조회한다."
+          + " 승인 요청이 202(결과 확인 중)였다면 이 API로 최종 상태를 확인한다."
+          + " failCode·failMessage는 FAILED일 때만 있다.")
+  @ApiResponses({
+      @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200",
+          description = "조회 성공"),
+      @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401",
+          description = "로그인 필요(COMMON4010)"),
+      @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404",
+          description = "결제가 없거나 본인 결제가 아님(PAYMENT4040)")
+  })
+  ResponseEntity<ApiResponse<PaymentDetailResponse>> getPayment(
+      @Parameter(description = "로그인 계정 ID (Gateway가 전달)") UUID accountId,
+      @Parameter(description = "결제 ID") UUID paymentId);
 
   @Operation(summary = "결제 승인",
       description = "결제위젯 successUrl로 받은 paymentKey·amount로 토스 승인을 요청한다."

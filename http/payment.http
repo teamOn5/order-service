@@ -97,3 +97,11 @@ Content-Type: application/json
 {
   "message": "code 없음"
 }
+
+### [조회] 결제 상태·결제수단·영수증·환불 금액 (200, 승인이 202였으면 여기서 최종 상태 확인)
+GET {{host}}/api/v1/payments/{{paymentId}}
+X-Account-Id: {{accountId}}
+
+### [조회] 다른 사람의 결제 (404 PAYMENT4040)
+GET {{host}}/api/v1/payments/{{paymentId}}
+X-Account-Id: 99999999-9999-4999-8999-999999999999

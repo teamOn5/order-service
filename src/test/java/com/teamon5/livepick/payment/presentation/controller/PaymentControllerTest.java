@@ -202,6 +202,70 @@ class PaymentControllerTest {
     verifyNoInteractions(failureFacade);
   }
 
+  @Test
+  void 결제_조회는_환불_금액과_승인_정보를_응답하고_실패_정보는_비운다() throws Exception {
+    Payment payment = payment(PaymentStatus.APPROVED);
+    when(service.getPayment(ACCOUNT, payment.getPaymentUuid())).thenReturn(payment);
+
+    mockMvc.perform(get("/api/v1/payments/{paymentId}", payment.getPaymentUuid())
+            .header("X-Account-Id", ACCOUNT))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.paymentId").value(payment.getPaymentUuid().toString()))
+        .andExpect(jsonPath("$.data.orderId").value(ORDER.toString()))
+        .andExpect(jsonPath("$.data.status").value("APPROVED"))
+        .andExpect(jsonPath("$.data.amount").value(58_000))
+        .andExpect(jsonPath("$.data.canceledAmount").value(0))
+        .andExpect(jsonPath("$.data.method").value("카드"))
+        .andExpect(jsonPath("$.data.approvedAt").value("2026-12-07T10:05:00"))
+        .andExpect(jsonPath("$.data.receiptUrl").value("https://receipt/1"))
+        .andExpect(jsonPath("$.data.failCode").isEmpty())
+        .andExpect(jsonPath("$.data.paymentKey").doesNotExist())
+        .andExpect(jsonPath("$.data.accountUuid").doesNotExist());
+  }
+
+  @Test
+  void 실패한_결제는_실패_코드와_메시지를_응답한다() throws Exception {
+    Payment payment = Payment.restore(1L, UUID.randomUUID(), ORDER, ACCOUNT, "머그", 58_000L,
+        ORDERED_AT.plusMinutes(15), PaymentStatus.FAILED, null, 0L, null, null,
+        "PAY_PROCESS_ABORTED", "결제가 중단되었습니다.", null, null, 1L);
+    when(service.getPayment(ACCOUNT, payment.getPaymentUuid())).thenReturn(payment);
+
+    mockMvc.perform(get("/api/v1/payments/{paymentId}", payment.getPaymentUuid())
+            .header("X-Account-Id", ACCOUNT))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.status").value("FAILED"))
+        .andExpect(jsonPath("$.data.failCode").value("PAY_PROCESS_ABORTED"))
+        .andExpect(jsonPath("$.data.failMessage").value("결제가 중단되었습니다."))
+        .andExpect(jsonPath("$.data.method").isEmpty());
+  }
+
+  @Test
+  void 실패_상태가_아니면_저장된_실패_정보가_있어도_응답하지_않는다() throws Exception {
+    Payment payment = Payment.restore(1L, UUID.randomUUID(), ORDER, ACCOUNT, "머그", 58_000L,
+        ORDERED_AT.plusMinutes(15), PaymentStatus.EXPIRED, null, 0L, null, null,
+        "PAY_PROCESS_ABORTED", "결제가 중단되었습니다.", null, null, 1L);
+    when(service.getPayment(ACCOUNT, payment.getPaymentUuid())).thenReturn(payment);
+
+    mockMvc.perform(get("/api/v1/payments/{paymentId}", payment.getPaymentUuid())
+            .header("X-Account-Id", ACCOUNT))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.status").value("EXPIRED"))
+        .andExpect(jsonPath("$.data.failCode").isEmpty())
+        .andExpect(jsonPath("$.data.failMessage").isEmpty());
+  }
+
+  @Test
+  void 결제_조회에서_없거나_다른_사람의_결제는_404다() throws Exception {
+    UUID paymentId = UUID.randomUUID();
+    when(service.getPayment(ACCOUNT, paymentId))
+        .thenThrow(new BusinessException(PaymentErrorCode.PAYMENT_NOT_FOUND));
+
+    mockMvc.perform(get("/api/v1/payments/{paymentId}", paymentId)
+            .header("X-Account-Id", ACCOUNT))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.code").value("PAYMENT4040"));
+  }
+
   private ResultActions confirm(UUID paymentId, String body) throws Exception {
     return mockMvc.perform(post("/api/v1/payments/{paymentId}/confirm", paymentId)
         .header("X-Account-Id", ACCOUNT)

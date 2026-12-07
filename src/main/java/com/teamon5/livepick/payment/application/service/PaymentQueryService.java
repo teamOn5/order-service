@@ -6,4 +6,6 @@ import java.util.UUID;
 public interface PaymentQueryService {
 
   Payment getPaymentForOrder(UUID accountUuid, UUID orderUuid);
+
+  Payment getPayment(UUID accountUuid, UUID paymentUuid);
 }
