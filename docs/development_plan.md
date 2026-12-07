@@ -40,7 +40,7 @@
 | O-15 | 4. 이벤트 | feat : 주문 이벤트 Outbox 저장·Kafka 릴레이 (OrderCreated 발행) | O-06·13 | CM-1·3·4 | 완료 (CM-1 로컬 payload로 선행) | #70 |
 | O-16 | 4. 이벤트 | feat : 결제 승인·실패 이벤트 처리 | O-15 | PA-6, CM-2 | 완료 (PA-6 로컬 payload로 선행) | #77 |
 | O-17 | 5. 취소 | feat : 구매자 주문 취소 요청 API | O-15 | - | 완료 | #83 |
-| O-18 | 5. 취소 | feat : 결제 취소·환불 결과 이벤트 처리 | O-17, P-07·08 | - | 선행 필요 | - |
+| O-18 | 5. 취소 | feat : 결제 취소·환불 결과 이벤트 처리 | O-17, P-10·11 | - | 선행 필요 | - |
 | O-19 | 5. 취소 | feat : 판매자 쓰기 API 쇼핑몰 관리자 권한 확인 | - | GW-2(권장) | 완료 | #88 |
 | O-20 | 5. 취소 | feat : 판매자 주문 취소 API | O-17·19 | - | 완료 | #90 |
 | O-21 | 5. 취소 | feat : 부분 취소 (정책 확정 후) | - | - | 보류 (4-1 부분 취소 정책) | - |
@@ -417,11 +417,11 @@ gateway-server에 주문 API 라우팅을 추가한다. (gateway-server 저장�
 - live·coupon과 같은 경로 직접 라우팅 (prefix 제거 없음) → `lb://order-service`
   - 구매자 `/api/v1/orders/**`
   - 판매자 `/api/v1/seller/shops/*/orders/**`
-  - 결제 `/api/v1/payments/**` (결제 백로그 P-12)
+  - 결제 `/api/v1/payments/**` (결제 백로그 P-16)
   - api-docs `/api/order/v3/api-docs`
 - `/order-service/**` prefix 라우트와 `/internal/**` 라우트는 만들지 않는다.
 
 #### background
 - live-service #36과 같은 방식이다.
-- 진행 상황: 구매자(`/api/v1/orders/**`) 라우트와 Swagger 카탈로그(`/api/order/v3/api-docs`)는 gateway-server develop에 있다. 판매자 라우트는 gateway-server#3으로 추가한다. 결제 라우트는 결제 API 경로 확정 후 추가한다(P-12).
+- 진행 상황: 구매자(`/api/v1/orders/**`) 라우트와 Swagger 카탈로그(`/api/order/v3/api-docs`)는 gateway-server develop에 있다. 판매자 라우트는 gateway-server#3으로 추가한다. 결제 라우트는 결제 API 경로 확정 후 추가한다(P-16).
 - 판매자 경로와 다른 서비스 판매자 경로(`/api/v1/seller/shops/*/lives/**` 등)가 겹치지 않는지 확인한다.

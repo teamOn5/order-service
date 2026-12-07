@@ -28,7 +28,7 @@
 | # | 요청 | 비고 |
 |---|---|---|
 | CM-1 | `common-event`에 `order` 도메인 패키지 추가: `OrderEvent`, `OrderEventType`, payload record 5종(`OrderCreated` / `OrderPaid` / `OrderCancelRequested` / `OrderCanceled` / `OrderDeliveryUpdated`) + 공통 record(`OrderItemLine`, `AppliedCoupon`) | 필드는 `order_event_contract.md` 2장. PR은 order 담당이 올리고 리뷰 요청해도 됨 |
-| CM-2 | `payment` 도메인 패키지 자리 마련 (payload는 결제 백로그 P-02에서 작성) | |
+| CM-2 | `payment` 도메인 패키지 자리 마련 (payload는 결제 백로그 P-15에서 작성) | |
 | CM-3 | `EventTopics`에 `ORDER_EVENTS = "order.events"`, `PAYMENT_EVENTS = "payment.events"` 추가 | |
 | CM-4 | 위 반영 후 `common-event` 새 버전 배포 | 각 서비스가 의존성 올려야 사용 가능 |
 
@@ -144,9 +144,9 @@
 | PA-5 | **결제 승인과 취소 요청이 겹칠 때**: 승인 직후 대기 중인 취소 요청을 환불로 이어서 처리 | 계약 4장 마지막 시나리오 |
 | PA-6 | 이벤트는 `payment.events` 토픽, aggregateType `PAYMENT`, key `paymentUuid`, payload에 `orderUuid` 필수 | 계약 0장 |
 
-기준안: `docs/payment_db_ddl_reference.sql` (P-01에서 확정)
+확정 명세(#103): `docs/payment_db_ddl.sql`, `docs/payment_api_spec.md`, `docs/payment_event_contract.md`
 
-대응: PA-1 → P-03, PA-2 → P-07, PA-3·4 → P-08, PA-5 → P-09, PA-6 → P-02
+대응: PA-1 → P-04, PA-2 → P-10, PA-3·4 → P-11, PA-5 → P-12, PA-6 → P-03
 
 ---
 

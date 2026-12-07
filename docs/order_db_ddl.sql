@@ -1,7 +1,7 @@
 -- =====================================================================
 -- order-service DDL 수정안 v3 — order 모듈 전용 (order_db, MySQL 8.0)
 -- ※ 결제 테이블(payments 등)은 payment 모듈 소유라 이 파일에 포함하지 않는다.
---   참고안: docs/payment_db_ddl_reference.sql (order 담당자가 생성하지 않음)
+--   결제 테이블: docs/payment_db_ddl.sql
 -- 기준: 팀 ERD(주문 → 쇼핑몰별주문 → 주문상품 3단 구조) + AGENTS.md 확정 사항 + 타 서비스 ERD 대조 결과
 --   * order / payment 모듈은 서로 FK·JOIN 없이 UUID로만 참조하고, Outbox + Kafka 이벤트로만 통신
 --   * 재고·쿠폰은 reserve → confirm → release
