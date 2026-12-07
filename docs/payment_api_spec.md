@@ -7,7 +7,7 @@
 
 | 항목 | 규칙 |
 |---|---|
-| 경로 | `/api/v1/payments/**`, `PaymentController` (Gateway가 prefix 없이 order-service로 보냄, P-12) |
+| 경로 | `/api/v1/payments/**`, `PaymentController` (Gateway가 prefix 없이 order-service로 보냄, P-16) |
 | 인증 | Gateway가 넣는 `X-Account-Id`(계정 UUID). 없으면 `401 COMMON4010`. 다른 사람의 결제는 `404 PAYMENT4040`으로 숨긴다 |
 | 응답 | `ApiResponses`로 만든 `ResponseEntity<ApiResponse<T>>` |
 | 식별자 | `paymentId` = `payments.payment_uuid` = 토스 `orderId`. `orderId` = 주문 UUID |
@@ -88,8 +88,8 @@ successUrl로 받은 값으로 토스 승인을 요청한다.
 4. 결과 반영 (각각 한 트랜잭션, Outbox 포함)
    - 성공: `APPROVED`, 결제수단·영수증·승인 시각 저장 + `PaymentApproved`
    - 실패(카드 거절 등 결제 실패로 확정된 오류): `FAILED` + `PaymentFailed`
-   - 타임아웃·5xx·네트워크 오류·결과를 판단할 수 없는 오류: 거래 `UNKNOWN`, 결제 `PROCESSING` 유지, 이벤트 없음 (P-10 보정)
-   - 토스 오류 코드별 분류는 P-04에서 표로 확정한다. 우리 쪽 설정 오류(잘못된 키 등)는 사용자 결제 실패로 보지 않고 `UNKNOWN`으로 둔다.
+   - 타임아웃·5xx·네트워크 오류·결과를 판단할 수 없는 오류: 거래 `UNKNOWN`, 결제 `PROCESSING` 유지, 이벤트 없음 (P-14 보정)
+   - 토스 오류 코드별 분류는 P-06에서 표로 확정한다. 우리 쪽 설정 오류(잘못된 키 등)는 사용자 결제 실패로 보지 않고 `UNKNOWN`으로 둔다.
 
 응답
 

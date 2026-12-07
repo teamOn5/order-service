@@ -246,7 +246,7 @@
 
 ## 3. order 모듈이 수신을 기대하는 이벤트
 
-> payment 이벤트의 전체 payload와 발행 규칙은 [payment_event_contract.md](payment_event_contract.md)(#103)를 본다. 아래는 order가 처리하는 데 쓰는 필드다. common-event에는 결제 백로그 P-02에서 추가한다.
+> payment 이벤트의 전체 payload와 발행 규칙은 [payment_event_contract.md](payment_event_contract.md)(#103)를 본다. 아래는 order가 처리하는 데 쓰는 필드다. common-event에는 결제 백로그 P-15에서 추가한다.
 
 ### 3-1. `payment.events`
 
@@ -294,7 +294,7 @@ OrderCreated → OrderCancelRequested → PaymentApproved(먼저 승인됨) → 
 → payment가 취소 요청을 이어서 환불 처리 → PaymentCanceled → OrderCanceled(wasPaid=true)
 ```
 
-마지막 시나리오에서 payment는 승인 직후 대기 중인 취소 요청을 환불로 처리해야 한다. (결제 백로그 P-09)
+마지막 시나리오에서 payment는 승인 직후 대기 중인 취소 요청을 환불로 처리해야 한다. (결제 백로그 P-12)
 
 ---
 

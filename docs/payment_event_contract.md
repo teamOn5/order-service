@@ -7,13 +7,13 @@
 
 | 방향 | 토픽 | eventType | 처리·발행 시점 |
 |---|---|---|---|
-| 수신 | `order.events` (group `payment`) | `OrderCreated` | 결제 `READY` 생성 (P-03) |
-| 수신 | `order.events` | `OrderCancelRequested` | READY 취소 또는 환불 (P-08·09) |
+| 수신 | `order.events` (group `payment`) | `OrderCreated` | 결제 `READY` 생성 (P-04) |
+| 수신 | `order.events` | `OrderCancelRequested` | READY 취소 또는 환불 (P-11·12) |
 | 수신 | `order.events` | 그 밖의 eventType | 처리하지 않고 건너뛴다 (멱등 로그에도 남기지 않음) |
-| 발행 | `payment.events` | `PaymentApproved` | 토스 승인 성공 (P-05, P-10) |
-| 발행 | `payment.events` | `PaymentFailed` | 결제 실패 확정: 실패 리다이렉트(사용자 취소 제외), 승인 거절 (P-05·06, P-10) |
-| 발행 | `payment.events` | `PaymentCanceled` | READY 취소, 15분 만료, 환불 성공 (P-07·08) |
-| 발행 | `payment.events` | `PaymentCancelFailed` | 환불 실패 확정 (P-08) |
+| 발행 | `payment.events` | `PaymentApproved` | 토스 승인 성공 (P-07, P-14) |
+| 발행 | `payment.events` | `PaymentFailed` | 결제 실패 확정: 실패 리다이렉트(사용자 취소 제외), 승인 거절 (P-07·08, P-14) |
+| 발행 | `payment.events` | `PaymentCanceled` | READY 취소, 15분 만료, 환불 성공 (P-10·11) |
+| 발행 | `payment.events` | `PaymentCancelFailed` | 환불 실패 확정 (P-11) |
 
 - 발행: aggregateType `PAYMENT`, aggregateUuid(= Kafka key) `paymentUuid`, schemaVersion `1`. 상태 변경과 같은 트랜잭션에서 `payment_outbox`에 저장하고 릴레이가 보낸다.
 - 수신: `payment_processed_events`에 eventId를 남겨 중복을 막는다. 상태 변경과 같은 트랜잭션.
@@ -53,14 +53,14 @@ payment가 쓰는 필드만 적는다. 전체는 order_event_contract.md 2-1.
 |---|---|---|
 | 결제 없음 | 예외로 재시도 → 끝내 없으면 DLQ. 두 이벤트는 같은 key(`orderUuid`)라 순서대로 오므로 `OrderCreated`가 DLQ로 간 경우에만 생긴다 | - |
 | `READY` | `CANCELED` | `PaymentCanceled(reason=CANCEL_REQUESTED, canceledAmount=0)` |
-| `PROCESSING` | 취소 요청을 저장해 두고 승인 결과가 나오면 이어서 처리 (P-09) | 승인 결과에 따라 |
+| `PROCESSING` | 취소 요청을 저장해 두고 승인 결과가 나오면 이어서 처리 (P-12) | 승인 결과에 따라 |
 | `APPROVED` | 토스 취소(`cancelAmount` = 남은 결제 금액, FULL) | 성공 `PaymentCanceled` / 실패 `PaymentCancelFailed` / 모름 없음 |
 | `FAILED`, `EXPIRED`, `CANCELED` | 상태를 바꾸지 않음. order가 이미 취소로 가는 중이므로 결과만 알린다 | `PaymentCancelFailed(failCode=PAYMENT_ALREADY_CLOSED)` |
 
 - `FAILED`·`EXPIRED`·`CANCELED`는 그 전에 `PaymentFailed`·`PaymentCanceled`가 먼저 나갔으므로 order는 이미 취소로 끝났고, 이 `PaymentCancelFailed`는 대기 중인 취소 요청과 달라 무시된다.
 - `APPROVED`에서 FULL 취소의 환불 금액은 order의 `refundAmount`가 아니라 payment가 아는 남은 금액(`amount - canceled_amount`)으로 한다. 둘이 다르면 로그를 남긴다. order의 금액 계산은 부분 취소(D-5) 때 쓴다.
 
-## 2. 발행 이벤트 (common-event `com.msa.common.event.payment`, P-02에서 추가)
+## 2. 발행 이벤트 (common-event `com.msa.common.event.payment`, P-15에서 추가. 그 전에는 P-03의 로컬 record)
 
 ### 2-1. `PaymentApproved`
 
