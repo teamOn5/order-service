@@ -85,6 +85,10 @@ payment:
     enabled: ${PAYMENT_PENDING_CANCEL_ENABLED:true}
     fixed-delay: 10s
     batch-size: 100
+  reconciliation:
+    enabled: ${PAYMENT_RECONCILIATION_ENABLED:true}
+    fixed-delay: 1m
+    batch-size: 100
   toss:
     base-url: https://api.tosspayments.com
     secret-key: ${TOSS_PAYMENTS_SECRET_KEY:}
