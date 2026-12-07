@@ -1,12 +1,11 @@
 -- =====================================================================
--- [참고용] payment 모듈 테이블 제안 — order 담당자가 생성하지 않음
--- 소유: payment 담당 개발자. 이 파일은 order 모듈과의 연동 계약을 맞추기 위한 참고안이며,
---       실제 스키마·컬럼·제약은 payment 담당자가 결정한다.
+-- [기준안] payment 모듈 테이블 — 결제 백로그 P-01에서 확정 (확정 전까지 참고안)
+-- 처음에는 order 모듈과의 연동 계약을 맞추려고 만든 제안이다. 담당 변경(#101) 후 결제 구현의 출발점으로 쓴다.
 --
 -- order 모듈이 payment 쪽에 기대하는 계약 (이것만 지켜지면 나머지는 자유)
 --   1. order 테이블과 FK·JOIN 없이 order_uuid(CHAR(36))로만 참조
 --   2. order.created 에 orderUuid·accountUuid·결제금액을 담아 보냄. 이를 받아 READY를 만드는 시점과
---      /payments/ready 의 이벤트 미도착 처리 방식은 payment 담당 결정 (같은 주문 중복 수신은 멱등 처리 권장)
+--      /payments/ready 의 이벤트 미도착 처리 방식은 P-03에서 결정 (같은 주문 중복 수신은 멱등 처리 권장)
 --   3. READY 15분 만료(TTL) 판단은 payment 모듈이 소유 → 만료 시 payment.canceled(reason=EXPIRED) 발행
 --      PROCESSING / UNKNOWN 상태는 만료시키지 않음. order 는 만료 타이머를 두지 않음
 --   4. OrderCancelRequested(전체 또는 orderItem 목록, cancelRequestUuid) 수신 시
@@ -15,7 +14,7 @@
 --   5. PaymentApproved / PaymentFailed / PaymentCanceled / PaymentCancelFailed 를 Outbox → Kafka 토픽 payment.events 로 발행
 --      (common-event 규격: aggregateType=PAYMENT, aggregateUuid=Kafka key=paymentUuid, payload 에 orderUuid 필수)
 --      상세 필드: docs/order_event_contract.md 3-1
---   6. PG UNKNOWN 은 어떤 이벤트도 발행하지 않고 보정 대상으로 남김 (보정 주체·주기는 payment 담당 결정)
+--   6. PG UNKNOWN 은 어떤 이벤트도 발행하지 않고 보정 대상으로 남김 (보정 주기는 P-10에서 결정)
 --   7. 회원 식별자는 account_uuid CHAR(36) (= X-Account-Id)
 -- =====================================================================
 

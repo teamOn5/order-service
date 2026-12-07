@@ -246,7 +246,7 @@
 
 ## 3. order 모듈이 수신을 기대하는 이벤트
 
-> payment 이벤트의 **이름·필드 최종 확정은 payment 담당**이다. 아래는 order가 처리하기 위해 **최소한 필요한 필드**다.
+> payment 이벤트의 이름·필드는 결제 백로그(P-02)에서 common-event에 추가하며 확정한다. 아래는 order가 처리하기 위해 **최소한 필요한 필드**다.
 
 ### 3-1. `payment.events`
 
@@ -294,7 +294,7 @@ OrderCreated → OrderCancelRequested → PaymentApproved(먼저 승인됨) → 
 → payment가 취소 요청을 이어서 환불 처리 → PaymentCanceled → OrderCanceled(wasPaid=true)
 ```
 
-마지막 시나리오에서 payment는 승인 직후 대기 중인 취소 요청을 환불로 처리해야 한다. **(payment 담당 확인 필요)**
+마지막 시나리오에서 payment는 승인 직후 대기 중인 취소 요청을 환불로 처리해야 한다. (결제 백로그 P-09)
 
 ---
 
@@ -303,7 +303,7 @@ OrderCreated → OrderCancelRequested → PaymentApproved(먼저 승인됨) → 
 | 대상 | 내용 |
 |---|---|
 | **common-module 담당** | `common-event`에 `order` · `payment` 도메인 패키지(payload record, `{도메인}EventType`)와 `EventTopics.ORDER_EVENTS = "order.events"`, `PAYMENT_EVENTS = "payment.events"` 추가 필요. common-module 배포(새 버전)가 선행돼야 각 서비스가 쓸 수 있다 |
-| **payment 담당** | 3-1 필드 충족, `cancelRequestUuid` 반환, `PaymentCancelFailed` 신설, 결제 중 취소가 겹칠 때의 처리, `payment` payload record 작성 |
+| **payment 모듈 (결제 백로그)** | 3-1 필드 충족, `cancelRequestUuid` 반환, `PaymentCancelFailed` 신설, 결제 중 취소가 겹칠 때의 처리, `payment` payload record 작성 |
 | **product 담당** | `OrderPaid`(재고 confirm, 장바구니 정리)와 `OrderCanceled`(`wasPaid`로 release/restore 구분) 구독. 재고 예약 키 = `orderUuid` |
 | **coupon 담당** | `OrderPaid`(사용 확정)와 `OrderCanceled`(해제/복원) 구독. 쿠폰 키 = `issuedCouponUuid` |
 | **notification 담당** | `OrderCreated`, `OrderPaid`, `OrderCanceled`, `OrderDeliveryUpdated` 구독 |

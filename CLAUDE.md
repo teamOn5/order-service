@@ -2,7 +2,7 @@
 
 MSA 프로젝트(teamOn5)의 ORDER 서버. Java + Spring Boot, 모듈별 레이어드 아키텍처.
 주문 생성·조회·취소·배송 상태를 담당하고, 재고·쿠폰은 동기 Feign으로 예약하며, 결제와는 Outbox + Kafka 이벤트로만 통신한다.
-같은 저장소의 `payment` 모듈은 payment 담당 소유이며 헥사고날 구조다. order 작업에서는 읽기만 한다.
+같은 저장소의 `payment` 모듈(결제, 토스페이먼츠)도 같은 담당이 개발한다. order와 같은 모듈별 레이어드 구조이고, order와는 Outbox + Kafka 이벤트로만 통신한다.
 
 ## 상세 문서
 
@@ -13,6 +13,7 @@ MSA 프로젝트(teamOn5)의 ORDER 서버. Java + Spring Boot, 모듈별 레이�
 | [AGENTS.md](AGENTS.md) | 라우팅·인프라, 패키지 구조, 모듈 경계, 확정 비즈니스 정책(4-0 주문·결제 흐름), 미결정 정책 | 모든 작업 전 (반드시) |
 | [LOOP.md](LOOP.md) | 분석 → 계획 → 구현 → 테스트 → 검증 루프, 완료 보고 형식 | 기능 구현을 시작할 때 |
 | [docs/development_plan.md](docs/development_plan.md) | 개발 단계별 이슈 백로그(O-xx)와 이슈 초안 | 이슈 발행·작업 시작 요청을 받았을 때 |
+| [docs/payment_development_plan.md](docs/payment_development_plan.md) | 결제 백로그(P-xx)와 이슈 초안, 결정 필요 항목 | 결제 작업 요청을 받았을 때 |
 | [docs/code-style.md](docs/code-style.md) | 포맷, import, 주석, 테스트 작성 규칙 | 코드나 테스트를 작성·수정할 때 |
 | [docs/convention.md](docs/convention.md) | API 경로, 에러 코드, FeignClient, Kafka·Outbox, 동시성 | API·예외·통신·저장소 작업 |
 | [docs/common-module.md](docs/common-module.md) | common-core/web/monitoring/event 클래스와 규칙 | 공통 모듈 클래스를 쓰거나 설정을 추가할 때 |
@@ -54,8 +55,8 @@ MSA 프로젝트(teamOn5)의 ORDER 서버. Java + Spring Boot, 모듈별 레이�
 
 기본 패키지 `com.teamon5.livepick`. 모듈 목록, 모듈 내부 구조, 레이어 규칙은 [AGENTS.md 2장](AGENTS.md#2-아키텍처--패키지-구조-모듈별-레이어드-아키텍처)을 따른다.
 
-- `order`, `ordercoupon`, `ordercompensation`, `orderevent` 4개 모듈, 각 모듈은 `presentation → application → domain`, 구현은 `infrastructure`
-- `application/port/in`, `application/port/out`을 만들지 않는다. order 모듈을 헥사고날로 전환하지 않는다.
+- `order`, `ordercoupon`, `ordercompensation`, `orderevent`, `payment` 모듈, 각 모듈은 `presentation → application → domain`, 구현은 `infrastructure`
+- `application/port/in`, `application/port/out`을 만들지 않는다. order·payment 모듈을 헥사고날로 만들지 않는다.
 - 모듈과 하위 패키지는 실제 코드를 처음 추가하는 이슈에서 만든다. 빈 패키지와 `.gitkeep`을 미리 만들지 않는다.
 
 ## 핵심 규칙 요약
@@ -67,7 +68,7 @@ MSA 프로젝트(teamOn5)의 ORDER 서버. Java + Spring Boot, 모듈별 레이�
 - 상태 변경과 이벤트는 같은 트랜잭션에서 `order_outbox`에 저장한다. 직접 Kafka로 보내지 않는다.
 - order는 스스로 취소·만료를 확정하지 않는다. 확정은 payment 이벤트를 받은 뒤에만 한다. ([AGENTS.md 4-0](AGENTS.md))
 - `AGENTS.md` 4-1 미결정 정책(부분 취소 배분 등)은 추측해서 구현하지 않는다.
-- 결제 테이블·엔티티·payment 패키지는 생성하거나 수정하지 않는다.
+- order와 payment는 서로의 service·repository·entity를 import하지 않고, 두 모듈의 테이블을 한 트랜잭션에서 함께 수정하지 않는다. 필요한 정보는 이벤트로 주고받는다.
 - 코드 포맷은 Google Java Style을 따른다(공백 2칸, 100자, 와일드카드 import 금지).
 
 ## 코드 규칙
