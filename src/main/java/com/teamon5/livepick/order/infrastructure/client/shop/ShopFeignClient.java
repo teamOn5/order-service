@@ -10,4 +10,9 @@ public interface ShopFeignClient {
 
   @GetMapping("/api/v1/internal/shops/{shopUuid}")
   ShopInternalResponse getShop(@PathVariable("shopUuid") String shopUuid);
+
+  // live-service와 같은 계약이다. shop-service에 아직 없다(team_requests SH-5).
+  @GetMapping("/api/v1/internal/shops/{shopUuid}/admins/{accountUuid}/permissions")
+  ShopPermissionResponse getAdminPermission(@PathVariable("shopUuid") String shopUuid,
+      @PathVariable("accountUuid") String accountUuid);
 }

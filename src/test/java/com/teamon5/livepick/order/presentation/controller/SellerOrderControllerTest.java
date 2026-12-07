@@ -1,6 +1,7 @@
 package com.teamon5.livepick.order.presentation.controller;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -12,7 +13,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.msa.common.core.error.BusinessException;
 import com.msa.common.core.page.PageResult;
 import com.msa.common.web.exception.GlobalExceptionHandler;
+import com.msa.common.core.error.CommonErrorCode;
+import com.teamon5.livepick.order.application.facade.SellerOrderQueryFacade;
 import com.teamon5.livepick.order.application.service.SellerOrderQueryService;
+import com.teamon5.livepick.order.application.service.ShopPermissionService;
 import com.teamon5.livepick.order.domain.enums.DeliveryStatus;
 import com.teamon5.livepick.order.domain.enums.OrderItemStatus;
 import com.teamon5.livepick.order.domain.enums.OrderStatus;
@@ -38,8 +42,10 @@ class SellerOrderControllerTest {
   private static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 4, 10, 0);
 
   private final SellerOrderQueryService service = mock(SellerOrderQueryService.class);
+  private final ShopPermissionService permissionService = mock(ShopPermissionService.class);
   private final MockMvc mockMvc =
-      MockMvcBuilders.standaloneSetup(new SellerOrderController(service))
+      MockMvcBuilders.standaloneSetup(new SellerOrderController(
+              new SellerOrderQueryFacade(permissionService, service)))
           .setControllerAdvice(new GlobalExceptionHandler())
           .build();
 
@@ -68,6 +74,8 @@ class SellerOrderControllerTest {
         .andExpect(jsonPath("$.data.content[0].receiverPhone").doesNotExist())
         .andExpect(jsonPath("$.data.content[0].items[0].productName").value("상품"))
         .andExpect(jsonPath("$.data.totalElements").value(11));
+
+    verify(permissionService).validateShopAdmin(ACCOUNT, SHOP);
   }
 
   @Test
@@ -116,6 +124,8 @@ class SellerOrderControllerTest {
         .andExpect(jsonPath("$.data.delivery.deliveryRequest").value("문 앞"))
         .andExpect(jsonPath("$.data.delivery.addressAlias").doesNotExist())
         .andExpect(jsonPath("$.data.items[0].quantity").value(2));
+
+    verify(permissionService).validateShopAdmin(ACCOUNT, SHOP);
   }
 
   @Test
@@ -127,6 +137,48 @@ class SellerOrderControllerTest {
             UUID.randomUUID()).header("X-Account-Id", ACCOUNT))
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.code").value("ORDER4040"));
+  }
+
+  @Test
+  void 쇼핑몰_관리자가_아니면_403으로_응답하고_주문을_조회하지_않는다() throws Exception {
+    doThrow(new BusinessException(CommonErrorCode.FORBIDDEN))
+        .when(permissionService).validateShopAdmin(ACCOUNT, SHOP);
+
+    mockMvc.perform(get("/api/v1/seller/shops/{shopId}/orders", SHOP)
+            .header("X-Account-Id", ACCOUNT))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.code").value("COMMON4030"));
+    mockMvc.perform(get("/api/v1/seller/shops/{shopId}/orders/{orderShopId}", SHOP,
+            UUID.randomUUID()).header("X-Account-Id", ACCOUNT))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.code").value("COMMON4030"));
+
+    verifyNoInteractions(service);
+  }
+
+  @Test
+  void 로그인하지_않았으면_401로_응답한다() throws Exception {
+    doThrow(new BusinessException(CommonErrorCode.UNAUTHORIZED))
+        .when(permissionService).validateShopAdmin(null, SHOP);
+
+    mockMvc.perform(get("/api/v1/seller/shops/{shopId}/orders", SHOP))
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.code").value("COMMON4010"));
+
+    verifyNoInteractions(service);
+  }
+
+  @Test
+  void 권한_조회가_실패하면_502로_응답한다() throws Exception {
+    doThrow(new BusinessException(CommonErrorCode.EXTERNAL_SERVICE_ERROR))
+        .when(permissionService).validateShopAdmin(ACCOUNT, SHOP);
+
+    mockMvc.perform(get("/api/v1/seller/shops/{shopId}/orders/{orderShopId}", SHOP,
+            UUID.randomUUID()).header("X-Account-Id", ACCOUNT))
+        .andExpect(status().isBadGateway())
+        .andExpect(jsonPath("$.code").value("COMMON5020"));
+
+    verifyNoInteractions(service);
   }
 
   private SellerOrder sellerOrder() {

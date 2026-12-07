@@ -3,7 +3,7 @@ package com.teamon5.livepick.order.presentation.controller;
 import com.msa.common.core.page.PageResult;
 import com.msa.common.web.response.ApiResponse;
 import com.msa.common.web.response.ApiResponses;
-import com.teamon5.livepick.order.application.service.SellerOrderQueryService;
+import com.teamon5.livepick.order.application.facade.SellerOrderQueryFacade;
 import com.teamon5.livepick.order.presentation.controller.docs.SellerOrderControllerDocs;
 import com.teamon5.livepick.order.presentation.dto.SellerOrderDetailResponse;
 import com.teamon5.livepick.order.presentation.dto.SellerOrderSearchRequest;
@@ -24,7 +24,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class SellerOrderController implements SellerOrderControllerDocs {
 
-  private final SellerOrderQueryService sellerOrderQueryService;
+  private final SellerOrderQueryFacade sellerOrderQueryFacade;
 
   @Override
   @GetMapping
@@ -32,7 +32,7 @@ public class SellerOrderController implements SellerOrderControllerDocs {
       @RequestHeader(value = "X-Account-Id", required = false) UUID accountId,
       @PathVariable UUID shopId,
       @Valid @ModelAttribute SellerOrderSearchRequest request) {
-    return ApiResponses.ok(sellerOrderQueryService.getShopOrders(accountId, shopId,
+    return ApiResponses.ok(sellerOrderQueryFacade.getShopOrders(accountId, shopId,
             request.orderStatus(), request.deliveryStatus(), request.from(), request.to(),
             request.pageOrDefault(), request.sizeOrDefault())
         .map(SellerOrderSummaryResponse::from));
@@ -45,6 +45,6 @@ public class SellerOrderController implements SellerOrderControllerDocs {
       @PathVariable UUID shopId,
       @PathVariable UUID orderShopId) {
     return ApiResponses.ok(SellerOrderDetailResponse.from(
-        sellerOrderQueryService.getShopOrder(accountId, shopId, orderShopId)));
+        sellerOrderQueryFacade.getShopOrder(accountId, shopId, orderShopId)));
   }
 }
