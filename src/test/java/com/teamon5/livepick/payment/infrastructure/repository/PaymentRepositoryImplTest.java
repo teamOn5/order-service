@@ -15,7 +15,7 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-@Import(PaymentRepositoryImpl.class)
+@Import({PaymentRepositoryImpl.class, PaymentTransactionRepositoryImpl.class})
 class PaymentRepositoryImplTest extends MySqlIntegrationTest {
 
   private static final LocalDateTime ORDERED_AT = LocalDateTime.of(2026, 12, 7, 10, 0);

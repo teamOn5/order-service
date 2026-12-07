@@ -24,7 +24,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-@Import(PaymentRepositoryImpl.class)
+@Import({PaymentRepositoryImpl.class, PaymentTransactionRepositoryImpl.class})
 class PaymentRepositoryConcurrencyTest extends MySqlIntegrationTest {
 
   private static final int REQUEST_COUNT = 10;
