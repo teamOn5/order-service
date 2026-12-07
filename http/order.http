@@ -120,3 +120,27 @@ X-Account-Id: 99999999-9999-4999-8999-999999999999
 ### [상세] 400 - 주문 ID 형식 오류
 GET {{host}}/api/v1/orders/123
 X-Account-Id: {{accountId}}
+
+### [취소 요청] 사유 입력
+POST {{host}}/api/v1/orders/{{orderId}}/cancel
+X-Account-Id: {{accountId}}
+Content-Type: application/json
+
+{
+  "reasonDetail": "단순 변심"
+}
+
+### [취소 요청] 본문 없이
+POST {{host}}/api/v1/orders/{{orderId}}/cancel
+X-Account-Id: {{accountId}}
+
+### [취소 요청] 409 - 이미 취소 요청 중 (ORDER4095) - 위 요청 뒤 다시 보낸다
+POST {{host}}/api/v1/orders/{{orderId}}/cancel
+X-Account-Id: {{accountId}}
+
+### [취소 요청] 404 - 남의 주문이거나 없는 주문 (ORDER4040)
+POST {{host}}/api/v1/orders/{{orderId}}/cancel
+X-Account-Id: 99999999-9999-4999-8999-999999999999
+
+### [취소 요청] 401 - 로그인 헤더 없음 (COMMON4010)
+POST {{host}}/api/v1/orders/{{orderId}}/cancel

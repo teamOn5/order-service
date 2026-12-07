@@ -2,6 +2,8 @@ package com.teamon5.livepick.order.presentation.controller.docs;
 
 import com.msa.common.core.page.PageResult;
 import com.msa.common.web.response.ApiResponse;
+import com.teamon5.livepick.order.presentation.dto.OrderCancelRequest;
+import com.teamon5.livepick.order.presentation.dto.OrderCancelResponse;
 import com.teamon5.livepick.order.presentation.dto.OrderCreateRequest;
 import com.teamon5.livepick.order.presentation.dto.OrderCreateResponse;
 import com.teamon5.livepick.order.presentation.dto.OrderDetailResponse;
@@ -73,4 +75,26 @@ public interface OrderControllerDocs {
   ResponseEntity<ApiResponse<OrderDetailResponse>> getMyOrder(
       @Parameter(description = "로그인 계정 ID (Gateway가 전달)") UUID accountId,
       @Parameter(description = "주문 ID") UUID orderId);
+
+  @Operation(summary = "주문 취소 요청",
+      description = "본인 주문 전체의 취소를 요청한다. 결제 전(CREATED)과 결제 후(PAID) 모두 가능하고,"
+          + " 주문은 CANCEL_REQUESTED가 된다. 취소 확정(CANCELED)은 결제 취소·환불이 끝난 뒤 반영되며"
+          + " 그 전까지 재고·쿠폰은 그대로 둔다. 환불 요청 금액은 결제 전이면 0, 결제 후면 남은 결제액 전부다.")
+  @ApiResponses({
+      @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200",
+          description = "취소 요청 접수 (확정 전)"),
+      @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400",
+          description = "취소 사유 500자 초과"),
+      @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401",
+          description = "로그인 필요(COMMON4010)"),
+      @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404",
+          description = "주문이 없거나 본인 주문이 아님(ORDER4040)"),
+      @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409",
+          description = "이미 취소 요청 중(ORDER4095), 배송 시작 이후(ORDER4096),"
+              + " 이미 취소됐거나 취소할 수 없는 상태(ORDER4090)")
+  })
+  ResponseEntity<ApiResponse<OrderCancelResponse>> requestCancel(
+      @Parameter(description = "로그인 계정 ID (Gateway가 전달)") UUID accountId,
+      @Parameter(description = "주문 ID") UUID orderId,
+      OrderCancelRequest request);
 }
