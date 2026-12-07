@@ -77,6 +77,11 @@ payment:
       enabled: ${PAYMENT_OUTBOX_RELAY_ENABLED:true}
       fixed-delay: 1s
       batch-size: 100
+  toss:
+    base-url: https://api.tosspayments.com
+    secret-key: ${TOSS_PAYMENTS_SECRET_KEY:}
+    connect-timeout: 3s
+    read-timeout: 30s
 
 springdoc:
   api-docs:
