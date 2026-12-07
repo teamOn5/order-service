@@ -12,6 +12,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.IntStream;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -27,17 +28,27 @@ final class OrderCancelFixture {
   // 상품 10,000원 + 배송비 3,000원 결제 전 주문을 저장한다.
   static Order saveOrder(OrderCommandService commandService,
       PlatformTransactionManager transactionManager) {
-    OrderItem item = OrderItem.create(UUID.randomUUID(), null, null,
-        PurchaseSource.productPage(), new ProductSnapshot("머그", null, null, null), 10_000L,
-        10_000L, 1, 0L);
-    OrderShop shop = OrderShop.create(UUID.randomUUID(), "쇼핑몰", null, 3_000L, null, null,
-        List.of(item));
+    return saveOrder(commandService, transactionManager, 1);
+  }
+
+  // 쇼핑몰마다 상품 10,000원 + 배송비 3,000원이다.
+  static Order saveOrder(OrderCommandService commandService,
+      PlatformTransactionManager transactionManager, int shopCount) {
+    List<OrderShop> shops = IntStream.range(0, shopCount).mapToObj(i -> shop()).toList();
     String suffix = UUID.randomUUID().toString().substring(0, 8);
     Order order = Order.create(UUID.randomUUID(), "key-" + suffix, "ORD-" + suffix,
         OrderSource.DIRECT, null, new Receiver("홍길동", "010-1234-5678", "06236", "서울시",
-            null, null, null), List.of(shop), LocalDateTime.now().withNano(0));
+            null, null, null), shops, LocalDateTime.now().withNano(0));
     return new TransactionTemplate(transactionManager)
         .execute(status -> commandService.create(order, Map.of()));
+  }
+
+  private static OrderShop shop() {
+    OrderItem item = OrderItem.create(UUID.randomUUID(), null, null,
+        PurchaseSource.productPage(), new ProductSnapshot("머그", null, null, null), 10_000L,
+        10_000L, 1, 0L);
+    return OrderShop.create(UUID.randomUUID(), "쇼핑몰", null, 3_000L, null, null,
+        List.of(item));
   }
 
   static Order markPaid(OrderRepository repository, PlatformTransactionManager transactionManager,

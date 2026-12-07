@@ -27,6 +27,8 @@ final class OrderEventPayloads {
   static final String PAYMENT_FAILED = "PAYMENT_FAILED";
   static final String BUYER = "BUYER";
   static final String BUYER_REQUEST = "BUYER_REQUEST";
+  static final String SELLER = "SELLER";
+  static final String SELLER_REQUEST = "SELLER_REQUEST";
 
   private OrderEventPayloads() {
   }
@@ -61,13 +63,23 @@ final class OrderEventPayloads {
   // 구매자 전체 취소 요청이다. 환불 요청 금액은 결제 전이면 0, 결제 후면 남은 결제액 전부다.
   static OrderCancelRequestedEvent buyerCancelRequested(Order order, String reasonDetail,
       LocalDateTime requestedAt) {
+    return fullCancelRequested(order, BUYER, BUYER_REQUEST, reasonDetail, requestedAt);
+  }
+
+  static OrderCancelRequestedEvent sellerCancelRequested(Order order, String reasonDetail,
+      LocalDateTime requestedAt) {
+    return fullCancelRequested(order, SELLER, SELLER_REQUEST, reasonDetail, requestedAt);
+  }
+
+  private static OrderCancelRequestedEvent fullCancelRequested(Order order, String requestedBy,
+      String reason, String reasonDetail, LocalDateTime requestedAt) {
     List<String> orderItemUuids = order.getShops().stream()
         .flatMap(shop -> shop.getItems().stream())
         .map(item -> item.getOrderItemUuid().toString())
         .toList();
     return new OrderCancelRequestedEvent(order.getOrderUuid().toString(),
         order.getCancelRequestUuid().toString(), order.getAccountUuid().toString(), FULL_CANCEL,
-        orderItemUuids, order.remainingPaidAmount(), BUYER, BUYER_REQUEST, reasonDetail,
+        orderItemUuids, order.remainingPaidAmount(), requestedBy, reason, reasonDetail,
         instant(requestedAt));
   }
 

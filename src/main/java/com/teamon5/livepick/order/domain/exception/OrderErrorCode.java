@@ -37,7 +37,9 @@ public enum OrderErrorCode implements ErrorCode {
   SHOP_NOT_ORDERABLE("ORDER4093", HttpStatus.CONFLICT, "지금 주문할 수 없는 쇼핑몰이 있습니다."),
   PRODUCT_NOT_ORDERABLE("ORDER4094", HttpStatus.CONFLICT, "판매 중이 아니거나 없는 상품이 있습니다."),
   CANCEL_ALREADY_REQUESTED("ORDER4095", HttpStatus.CONFLICT, "이미 취소 요청이 진행 중인 주문입니다."),
-  DELIVERY_ALREADY_STARTED("ORDER4096", HttpStatus.CONFLICT, "배송이 시작된 주문은 취소를 요청할 수 없습니다.");
+  DELIVERY_ALREADY_STARTED("ORDER4096", HttpStatus.CONFLICT, "배송이 시작된 주문은 취소를 요청할 수 없습니다."),
+  MULTI_SHOP_ORDER_CANCEL_NOT_SUPPORTED("ORDER4097", HttpStatus.CONFLICT,
+      "여러 쇼핑몰 상품이 함께 있는 주문은 판매자가 취소할 수 없습니다.");
 
   private final String code;
   private final HttpStatus httpStatus;

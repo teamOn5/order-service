@@ -195,8 +195,8 @@
 | `orderItemUuids` | List\<String\> | ✅ | 취소 대상. FULL이면 남은 전체 |
 | `refundAmount` | long | ✅ | **order가 계산한 환불 요청 금액** (결제 전 취소면 0). 계산 규칙은 `AGENTS.md` 4-1 확정 대기 |
 | `requestedBy` | String | ✅ | `BUYER` \| `SELLER` \| `SYSTEM` |
-| `reason` | String | ✅ | `BUYER_REQUEST` \| `SELLER_APPROVED_RETURN` \| `USER_WITHDRAWN` 등 |
-| `reasonDetail` | String | | 사용자 입력 사유 |
+| `reason` | String | ✅ | `BUYER_REQUEST` \| `SELLER_REQUEST`(판매자 직접 취소, `requestedBy=SELLER`) \| `SELLER_APPROVED_RETURN` \| `USER_WITHDRAWN` 등 |
+| `reasonDetail` | String | | 사용자 입력 사유. 판매자 취소(`SELLER_REQUEST`)는 항상 있음 |
 | `requestedAt` | Instant | ✅ | |
 
 ### 2-4. `OrderCanceled`
@@ -221,7 +221,7 @@
 | `canceledItems` | List\<OrderItemLine\> | ✅ | 이번에 취소된 상품만 |
 | `restoredCoupons` | List\<AppliedCoupon\> | ✅ | 되돌릴 쿠폰. 부분 취소 시 쿠폰 복원 여부는 `AGENTS.md` 4-1 확정 대기 (확정 전에는 FULL일 때만 포함) |
 | `refundedAmount` | long | ✅ | 결제 전 취소·실패·만료면 0 |
-| `reason` | String | ✅ | `PAYMENT_FAILED` \| `PAYMENT_EXPIRED` \| `BUYER_REQUEST` \| `SELLER_APPROVED_RETURN` \| `USER_WITHDRAWN` |
+| `reason` | String | ✅ | `PAYMENT_FAILED` \| `PAYMENT_EXPIRED` \| `BUYER_REQUEST` \| `SELLER_REQUEST` \| `SELLER_APPROVED_RETURN` \| `USER_WITHDRAWN` |
 | `cancelRequestUuid` | String | | `OrderCancelRequested`에서 시작된 취소면 그 키, 결제 실패·만료면 null |
 | `canceledAt` | Instant | ✅ | |
 
