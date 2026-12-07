@@ -3,8 +3,11 @@ package com.teamon5.livepick.order.presentation.controller;
 import com.msa.common.core.page.PageResult;
 import com.msa.common.web.response.ApiResponse;
 import com.msa.common.web.response.ApiResponses;
+import com.teamon5.livepick.order.application.facade.SellerOrderCancelFacade;
 import com.teamon5.livepick.order.application.facade.SellerOrderQueryFacade;
 import com.teamon5.livepick.order.presentation.controller.docs.SellerOrderControllerDocs;
+import com.teamon5.livepick.order.presentation.dto.SellerOrderCancelRequest;
+import com.teamon5.livepick.order.presentation.dto.SellerOrderCancelResponse;
 import com.teamon5.livepick.order.presentation.dto.SellerOrderDetailResponse;
 import com.teamon5.livepick.order.presentation.dto.SellerOrderSearchRequest;
 import com.teamon5.livepick.order.presentation.dto.SellerOrderSummaryResponse;
@@ -15,6 +18,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -25,6 +30,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class SellerOrderController implements SellerOrderControllerDocs {
 
   private final SellerOrderQueryFacade sellerOrderQueryFacade;
+  private final SellerOrderCancelFacade sellerOrderCancelFacade;
 
   @Override
   @GetMapping
@@ -46,5 +52,18 @@ public class SellerOrderController implements SellerOrderControllerDocs {
       @PathVariable UUID orderShopId) {
     return ApiResponses.ok(SellerOrderDetailResponse.from(
         sellerOrderQueryFacade.getShopOrder(accountId, shopId, orderShopId)));
+  }
+
+  // 취소 확정은 payment 결과 이벤트 뒤라 여기서는 요청만 받는다.
+  @Override
+  @PostMapping("/{orderShopId}/cancel")
+  public ResponseEntity<ApiResponse<SellerOrderCancelResponse>> requestCancel(
+      @RequestHeader(value = "X-Account-Id", required = false) UUID accountId,
+      @PathVariable UUID shopId,
+      @PathVariable UUID orderShopId,
+      @Valid @RequestBody SellerOrderCancelRequest request) {
+    return ApiResponses.ok(SellerOrderCancelResponse.from(orderShopId,
+        sellerOrderCancelFacade.requestCancel(accountId, shopId, orderShopId,
+            request.reasonDetail())));
   }
 }
