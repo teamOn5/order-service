@@ -89,7 +89,7 @@ successUrl로 받은 값으로 토스 승인을 요청한다.
    - 성공: `APPROVED`, 결제수단·영수증·승인 시각 저장 + `PaymentApproved`
    - 실패(카드 거절 등 결제 실패로 확정된 오류): `FAILED` + `PaymentFailed`
    - 타임아웃·5xx·네트워크 오류·결과를 판단할 수 없는 오류: 거래 `UNKNOWN`, 결제 `PROCESSING` 유지, 이벤트 없음 (P-14 보정)
-   - 토스 오류 코드별 분류는 P-06에서 표로 확정한다. 우리 쪽 설정 오류(잘못된 키 등)는 사용자 결제 실패로 보지 않고 `UNKNOWN`으로 둔다.
+   - 토스 오류 코드별 분류는 4장을 따른다. 우리 쪽 설정 오류(잘못된 키 등)는 사용자 결제 실패로 보지 않고 `UNKNOWN`으로 둔다.
 
 응답
 
@@ -168,3 +168,52 @@ failUrl로 받은 값을 알린다.
 | `INVALID_OUTBOX_STATUS_TRANSITION` | `PAYMENT4093` | 409 | 이미 발행했거나 발행을 포기한 이벤트입니다. (Outbox 릴레이, #116) |
 
 필요한 코드는 구현하는 이슈에서 이 표에 이어 추가한다.
+
+## 4. 토스 호출 결과 분류 (#125)
+
+`PaymentGatewayClient`는 토스 응답을 셋으로 나눈다.
+
+| 결과 | 기준 | 처리 |
+|---|---|---|
+| `SUCCESS` | 2xx | 응답 반영 |
+| `FAILED` | 4xx이고 아래 거절 코드 | 결제 실패·환불 실패로 확정 |
+| `UNKNOWN` | 그 밖의 모든 경우: 목록에 없는 코드, 5xx, 타임아웃·네트워크 오류, JSON이 아닌 응답 | 거래 `UNKNOWN`, 조회로 보정 (P-14) |
+
+토스는 타임아웃·5xx일 때 요청이 처리됐을 수 있으니 결제를 조회해 확인하라고 안내한다. 승인된 결제를 실패로 잘못 닫지 않도록, 사용자 결제가 확실히 안 된 코드만 `FAILED`로 본다.
+
+### 승인 거절 코드 (`FAILED`)
+
+| 분류 | 코드 |
+|---|---|
+| 카드사·결제사 거절 | `REJECT_CARD_COMPANY`, `REJECT_CARD_PAYMENT`, `REJECT_ACCOUNT_PAYMENT`, `REJECT_TOSSPAY_INVALID_ACCOUNT`, `INVALID_REJECT_CARD`, `FDS_ERROR` |
+| 카드·계좌 정보 | `INVALID_CARD_NUMBER`, `INVALID_CARD_EXPIRATION`, `INVALID_STOPPED_CARD`, `INVALID_CARD_LOST_OR_STOLEN`, `INVALID_PASSWORD`, `INVALID_ACCOUNT_INFO_RE_REGISTER`, `RESTRICTED_TRANSFER_ACCOUNT`, `EXCEED_MAX_AUTH_COUNT` |
+| 한도 | `EXCEED_MAX_DAILY_PAYMENT_COUNT`, `EXCEED_MAX_PAYMENT_AMOUNT`, `EXCEED_MAX_ONE_DAY_AMOUNT`, `EXCEED_MAX_ONE_DAY_WITHDRAW_AMOUNT`, `EXCEED_MAX_ONE_TIME_WITHDRAW_AMOUNT`, `EXCEED_MAX_AMOUNT`, `EXCEED_MAX_MONTHLY_PAYMENT_AMOUNT` |
+| 할부·포인트·금액 | `EXCEED_MAX_CARD_INSTALLMENT_PLAN`, `INVALID_CARD_INSTALLMENT_PLAN`, `NOT_SUPPORTED_INSTALLMENT_PLAN_CARD_OR_MERCHANT`, `NOT_SUPPORTED_MONTHLY_INSTALLMENT_PLAN`, `NOT_ALLOWED_POINT_USE`, `BELOW_MINIMUM_AMOUNT` |
+| 시간 | `NOT_AVAILABLE_PAYMENT`, `NOT_AVAILABLE_BANK`, `NOT_FOUND_PAYMENT_SESSION`(결제 인증 후 10분 경과) |
+
+`UNKNOWN`으로 두는 대표 코드는 다음과 같다.
+- `ALREADY_PROCESSED_PAYMENT`, `ALREADY_PROCESSING_REQUEST`: 이미 승인됐을 수 있다.
+- `PROVIDER_ERROR`, `CARD_PROCESSING_ERROR`: 일시 오류다.
+- `UNAUTHORIZED_KEY`, `INVALID_API_KEY`, `INCORRECT_BASIC_AUTH_FORMAT`, `INVALID_REQUEST`, `FORBIDDEN_REQUEST`, `NOT_FOUND_TERMINAL_ID`, `INVALID_UNREGISTERED_SUBMALL`, `NOT_REGISTERED_BUSINESS`, `INVALID_AUTHORIZE_AUTH`, `UNAPPROVED_ORDER_ID`: 우리 설정이나 연동 오류다.
+- `NOT_FOUND_PAYMENT`
+- 모든 5xx
+
+### 취소 거절 코드 (`FAILED`)
+
+`NOT_CANCELABLE_AMOUNT`, `NOT_CANCELABLE_PAYMENT`, `NOT_CANCELABLE_PAYMENT_FOR_DORMANT_USER`, `EXCEED_MAX_REFUND_DUE`, `EXCEED_CANCEL_LIMIT`, `EXCEED_CANCEL_AMOUNT_DISCOUNT_AMOUNT`, `NOT_MATCHES_REFUNDABLE_AMOUNT`, `NOT_ALLOWED_PARTIAL_REFUND`, `NOT_ALLOWED_PARTIAL_REFUND_WAITING_DEPOSIT`, `REFUND_REJECTED`, `INVALID_REFUND_ACCOUNT_INFO`, `INVALID_REFUND_ACCOUNT_NUMBER`, `INVALID_BANK`, `FORBIDDEN_BANK_REFUND_REQUEST`, `FAILED_CLOSED_ACCOUNT_REFUND`
+
+`ALREADY_CANCELED_PAYMENT`, `ALREADY_REFUND_PAYMENT`(이미 환불됐을 수 있음), `PROVIDER_ERROR`, `FORBIDDEN_CONSECUTIVE_REQUEST`, 5xx는 `UNKNOWN`이다.
+
+### 조회
+
+조회는 결과를 확인하려고 부르는 것이므로 오류는 모두 `UNKNOWN`이다. 결제위젯 키(`test_gsk`, `live_gsk`)로는 `GET /v1/payments/orders/{orderId}`를 쓸 수 없으므로 `GET /v1/payments/{paymentKey}`로만 조회한다.
+
+### 호출 설정
+
+| 항목 | 값 |
+|---|---|
+| base URL | `payment.toss.base-url` (`https://api.tosspayments.com`) |
+| 인증 | `Authorization: Basic base64({TOSS_PAYMENTS_SECRET_KEY}:)`. 키가 없으면 기동하지 않는다 (`local` 제외) |
+| 멱등키 | 승인·취소에 `Idempotency-Key` = 거래 UUID. 토스는 15일 동안 같은 키의 첫 응답을 돌려준다 |
+| 타임아웃 | 연결 3초, 응답 30초 |
+| `local` 프로필 | 대체 구현. paymentKey가 `fail_`로 시작하면 거절, `unknown_`이면 `UNKNOWN`(조회하면 `DONE`), 그 밖은 성공 |
