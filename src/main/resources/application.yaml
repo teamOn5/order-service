@@ -81,6 +81,10 @@ payment:
     enabled: ${PAYMENT_EXPIRATION_ENABLED:true}
     fixed-delay: 10s
     batch-size: 100
+  pending-cancel:
+    enabled: ${PAYMENT_PENDING_CANCEL_ENABLED:true}
+    fixed-delay: 10s
+    batch-size: 100
   toss:
     base-url: https://api.tosspayments.com
     secret-key: ${TOSS_PAYMENTS_SECRET_KEY:}
