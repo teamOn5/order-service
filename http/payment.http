@@ -17,3 +17,54 @@ X-Account-Id: 99999999-9999-4999-8999-999999999999
 ### [준비 조회] 없는 주문 (409 PAYMENT4090, payment는 order를 조회하지 않는다)
 GET {{host}}/api/v1/payments/orders/{{$uuid}}
 X-Account-Id: {{accountId}}
+
+### [승인] successUrl로 받은 값으로 승인 (200, 같은 paymentKey로 다시 보내도 200)
+# local 프로필: paymentKey가 fail_로 시작하면 402, unknown_으로 시작하면 202
+@paymentId = 00000000-0000-4000-8000-0000000000a1
+POST {{host}}/api/v1/payments/{{paymentId}}/confirm
+X-Account-Id: {{accountId}}
+Content-Type: application/json
+
+{
+  "paymentKey": "tgen_local_0001",
+  "amount": 58000
+}
+
+### [승인] 카드사 거절 (402 PAYMENT4020, errors[0].value = REJECT_CARD_COMPANY)
+POST {{host}}/api/v1/payments/{{paymentId}}/confirm
+X-Account-Id: {{accountId}}
+Content-Type: application/json
+
+{
+  "paymentKey": "fail_local_0001",
+  "amount": 58000
+}
+
+### [승인] 결과 확인 중 (202 COMMON2020, status = PROCESSING)
+POST {{host}}/api/v1/payments/{{paymentId}}/confirm
+X-Account-Id: {{accountId}}
+Content-Type: application/json
+
+{
+  "paymentKey": "unknown_local_0001",
+  "amount": 58000
+}
+
+### [승인] 금액 불일치 (400 PAYMENT4000, 토스를 부르지 않음)
+POST {{host}}/api/v1/payments/{{paymentId}}/confirm
+X-Account-Id: {{accountId}}
+Content-Type: application/json
+
+{
+  "paymentKey": "tgen_local_0001",
+  "amount": 1000
+}
+
+### [승인] 요청 형식 오류 (400 COMMON4000)
+POST {{host}}/api/v1/payments/{{paymentId}}/confirm
+X-Account-Id: {{accountId}}
+Content-Type: application/json
+
+{
+  "amount": 58000
+}

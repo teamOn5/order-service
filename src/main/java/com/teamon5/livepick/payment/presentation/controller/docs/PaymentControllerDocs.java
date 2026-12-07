@@ -1,6 +1,8 @@
 package com.teamon5.livepick.payment.presentation.controller.docs;
 
 import com.msa.common.web.response.ApiResponse;
+import com.teamon5.livepick.payment.presentation.dto.PaymentConfirmRequest;
+import com.teamon5.livepick.payment.presentation.dto.PaymentConfirmResponse;
 import com.teamon5.livepick.payment.presentation.dto.PaymentPrepareResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -29,4 +31,31 @@ public interface PaymentControllerDocs {
   ResponseEntity<ApiResponse<PaymentPrepareResponse>> getPaymentForOrder(
       @Parameter(description = "로그인 계정 ID (Gateway가 전달)") UUID accountId,
       @Parameter(description = "주문 ID") UUID orderId);
+
+  @Operation(summary = "결제 승인",
+      description = "결제위젯 successUrl로 받은 paymentKey·amount로 토스 승인을 요청한다."
+          + " 금액이 결제 금액과 다르면 토스를 부르지 않는다."
+          + " 같은 paymentKey로 이미 승인된 결제면 다시 승인하지 않고 200으로 돌려준다."
+          + " 결과를 알 수 없으면 202로 응답하고, 결과는 이벤트로 주문에 반영된다.")
+  @ApiResponses({
+      @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200",
+          description = "승인 완료 또는 이미 승인된 결제"),
+      @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "202",
+          description = "결과 확인 중(COMMON2020), status=PROCESSING"),
+      @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400",
+          description = "요청 값 오류(COMMON4000), 금액 불일치(PAYMENT4000)"),
+      @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401",
+          description = "로그인 필요(COMMON4010)"),
+      @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "402",
+          description = "토스가 결제를 거절함(PAYMENT4020). errors[0]의 value가 토스 오류 코드,"
+              + " reason이 토스 메시지. 결제는 FAILED, 주문은 취소된다"),
+      @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404",
+          description = "결제가 없거나 본인 결제가 아님(PAYMENT4040)"),
+      @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409",
+          description = "이미 승인 처리 중(PAYMENT4091), 결제할 수 없는 상태·만료(PAYMENT4092)")
+  })
+  ResponseEntity<ApiResponse<PaymentConfirmResponse>> confirm(
+      @Parameter(description = "로그인 계정 ID (Gateway가 전달)") UUID accountId,
+      @Parameter(description = "결제 ID (토스 orderId)") UUID paymentId,
+      PaymentConfirmRequest request);
 }
