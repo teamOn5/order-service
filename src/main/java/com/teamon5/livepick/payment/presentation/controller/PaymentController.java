@@ -5,11 +5,14 @@ import com.msa.common.web.response.ApiResponses;
 import com.msa.common.web.response.FieldErrorResponse;
 import com.teamon5.livepick.payment.application.dto.PaymentConfirmResult;
 import com.teamon5.livepick.payment.application.facade.PaymentConfirmFacade;
+import com.teamon5.livepick.payment.application.facade.PaymentFailureFacade;
 import com.teamon5.livepick.payment.application.service.PaymentQueryService;
 import com.teamon5.livepick.payment.domain.exception.PaymentErrorCode;
 import com.teamon5.livepick.payment.presentation.controller.docs.PaymentControllerDocs;
 import com.teamon5.livepick.payment.presentation.dto.PaymentConfirmRequest;
 import com.teamon5.livepick.payment.presentation.dto.PaymentConfirmResponse;
+import com.teamon5.livepick.payment.presentation.dto.PaymentFailRequest;
+import com.teamon5.livepick.payment.presentation.dto.PaymentFailResponse;
 import com.teamon5.livepick.payment.presentation.dto.PaymentPrepareResponse;
 import jakarta.validation.Valid;
 import java.time.Instant;
@@ -39,6 +42,7 @@ public class PaymentController implements PaymentControllerDocs {
 
   private final PaymentQueryService paymentQueryService;
   private final PaymentConfirmFacade paymentConfirmFacade;
+  private final PaymentFailureFacade paymentFailureFacade;
 
   @Override
   @GetMapping("/orders/{orderId}")
@@ -69,5 +73,16 @@ public class PaymentController implements PaymentControllerDocs {
               FieldErrorResponse.of(FAIL_CODE_FIELD, result.failCode(),
                   result.failMessage()))));
     };
+  }
+
+  // 상태를 바꾸지 않은 경우(사용자 취소, READY가 아닌 결제)도 현재 상태를 200으로 돌려준다.
+  @Override
+  @PostMapping("/{paymentId}/fail")
+  public ResponseEntity<ApiResponse<PaymentFailResponse>> fail(
+      @RequestHeader(value = "X-Account-Id", required = false) UUID accountId,
+      @PathVariable UUID paymentId,
+      @Valid @RequestBody PaymentFailRequest request) {
+    return ApiResponses.ok(PaymentFailResponse.from(
+        paymentFailureFacade.fail(accountId, paymentId, request.code(), request.message())));
   }
 }

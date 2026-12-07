@@ -3,6 +3,8 @@ package com.teamon5.livepick.payment.presentation.controller.docs;
 import com.msa.common.web.response.ApiResponse;
 import com.teamon5.livepick.payment.presentation.dto.PaymentConfirmRequest;
 import com.teamon5.livepick.payment.presentation.dto.PaymentConfirmResponse;
+import com.teamon5.livepick.payment.presentation.dto.PaymentFailRequest;
+import com.teamon5.livepick.payment.presentation.dto.PaymentFailResponse;
 import com.teamon5.livepick.payment.presentation.dto.PaymentPrepareResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -58,4 +60,24 @@ public interface PaymentControllerDocs {
       @Parameter(description = "로그인 계정 ID (Gateway가 전달)") UUID accountId,
       @Parameter(description = "결제 ID (토스 orderId)") UUID paymentId,
       PaymentConfirmRequest request);
+
+  @Operation(summary = "결제 실패 알림",
+      description = "결제위젯 failUrl로 받은 code·message를 알린다."
+          + " PAY_PROCESS_CANCELED(사용자 취소)는 결제를 READY로 두어 다시 결제할 수 있다."
+          + " 그 밖의 코드는 READY일 때만 FAILED로 바꾸고 주문은 취소된다."
+          + " READY가 아니면 상태를 바꾸지 않고 현재 상태를 돌려준다.")
+  @ApiResponses({
+      @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200",
+          description = "처리 후 현재 결제 상태"),
+      @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400",
+          description = "요청 값 오류(COMMON4000)"),
+      @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401",
+          description = "로그인 필요(COMMON4010)"),
+      @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404",
+          description = "결제가 없거나 본인 결제가 아님(PAYMENT4040)")
+  })
+  ResponseEntity<ApiResponse<PaymentFailResponse>> fail(
+      @Parameter(description = "로그인 계정 ID (Gateway가 전달)") UUID accountId,
+      @Parameter(description = "결제 ID (토스 orderId)") UUID paymentId,
+      PaymentFailRequest request);
 }
