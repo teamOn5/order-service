@@ -39,5 +39,7 @@ payment:
   outbox:
     relay:
       enabled: false
+  expiration:
+    enabled: false
   toss:
     secret-key: test_sk_dummy
