@@ -119,8 +119,14 @@ public class Order {
   }
 
   public void requestCancel(UUID cancelRequestUuid) {
+    if (status == OrderStatus.CANCEL_REQUESTED) {
+      throw new BusinessException(OrderErrorCode.CANCEL_ALREADY_REQUESTED);
+    }
     if (status != OrderStatus.CREATED && status != OrderStatus.PAID) {
       throw new BusinessException(OrderErrorCode.INVALID_ORDER_STATUS_TRANSITION);
+    }
+    if (shops.stream().anyMatch(OrderShop::isShippingStarted)) {
+      throw new BusinessException(OrderErrorCode.DELIVERY_ALREADY_STARTED);
     }
     this.statusBeforeCancel = status;
     this.cancelRequestUuid = Objects.requireNonNull(cancelRequestUuid);
@@ -149,6 +155,11 @@ public class Order {
         paid ? DeliveryStatus.READY_FOR_SHIPPING : DeliveryStatus.BEFORE_PAYMENT));
     this.status = statusBeforeCancel;
     clearCancelRequest();
+  }
+
+  // 전체 취소 시 환불을 요청할 금액이다. 결제 전이면 0, 결제 후면 아직 환불하지 않은 결제액 전부다.
+  public long remainingPaidAmount() {
+    return wasPaid() ? finalPaymentAmount - totalRefundedAmount : 0L;
   }
 
   public boolean wasPaid() {

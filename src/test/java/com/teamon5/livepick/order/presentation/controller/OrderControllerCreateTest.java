@@ -13,10 +13,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.msa.common.core.error.BusinessException;
 import com.msa.common.web.exception.GlobalExceptionHandler;
-import com.teamon5.livepick.order.application.dto.OrderCreateCommand;
 import com.teamon5.livepick.order.application.dto.OrderCreateCommand.ItemCommand;
+import com.teamon5.livepick.order.application.dto.OrderCreateCommand;
 import com.teamon5.livepick.order.application.dto.OrderCreateResult;
 import com.teamon5.livepick.order.application.facade.OrderCreateFacade;
+import com.teamon5.livepick.order.application.service.OrderCancelService;
 import com.teamon5.livepick.order.application.service.OrderQueryService;
 import com.teamon5.livepick.order.domain.enums.DeliveryStatus;
 import com.teamon5.livepick.order.domain.enums.OrderItemStatus;
@@ -50,7 +51,8 @@ class OrderControllerCreateTest {
 
   private final OrderCreateFacade facade = mock(OrderCreateFacade.class);
   private final MockMvc mockMvc = MockMvcBuilders
-      .standaloneSetup(new OrderController(mock(OrderQueryService.class), facade))
+      .standaloneSetup(new OrderController(mock(OrderQueryService.class), facade,
+          mock(OrderCancelService.class)))
       .setControllerAdvice(new GlobalExceptionHandler())
       .build();
 

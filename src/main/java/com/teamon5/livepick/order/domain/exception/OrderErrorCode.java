@@ -35,7 +35,9 @@ public enum OrderErrorCode implements ErrorCode {
   CANCEL_REQUEST_MISMATCH("ORDER4091", HttpStatus.CONFLICT, "진행 중인 취소 요청과 일치하지 않습니다."),
   OUT_OF_STOCK("ORDER4092", HttpStatus.CONFLICT, "재고가 부족한 상품이 있습니다."),
   SHOP_NOT_ORDERABLE("ORDER4093", HttpStatus.CONFLICT, "지금 주문할 수 없는 쇼핑몰이 있습니다."),
-  PRODUCT_NOT_ORDERABLE("ORDER4094", HttpStatus.CONFLICT, "판매 중이 아니거나 없는 상품이 있습니다.");
+  PRODUCT_NOT_ORDERABLE("ORDER4094", HttpStatus.CONFLICT, "판매 중이 아니거나 없는 상품이 있습니다."),
+  CANCEL_ALREADY_REQUESTED("ORDER4095", HttpStatus.CONFLICT, "이미 취소 요청이 진행 중인 주문입니다."),
+  DELIVERY_ALREADY_STARTED("ORDER4096", HttpStatus.CONFLICT, "배송이 시작된 주문은 취소를 요청할 수 없습니다.");
 
   private final String code;
   private final HttpStatus httpStatus;

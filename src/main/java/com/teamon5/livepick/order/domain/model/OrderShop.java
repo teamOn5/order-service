@@ -75,6 +75,14 @@ public class OrderShop {
     this.deliveryStatus = Objects.requireNonNull(deliveryStatus);
   }
 
+  // 판매자가 발송한 뒤(배송 중·완료·반품)에는 구매자가 바로 취소할 수 없다.
+  public boolean isShippingStarted() {
+    return deliveryStatus == DeliveryStatus.IN_DELIVERY
+        || deliveryStatus == DeliveryStatus.DELIVERED
+        || deliveryStatus == DeliveryStatus.RETURN_REQUESTED
+        || deliveryStatus == DeliveryStatus.RETURNED;
+  }
+
   void changeItemStatus(OrderItemStatus itemStatus) {
     items.forEach(item -> item.changeStatus(itemStatus));
   }

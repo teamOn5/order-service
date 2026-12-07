@@ -6,6 +6,7 @@ import com.teamon5.livepick.order.domain.model.OrderShop;
 import com.teamon5.livepick.ordercoupon.application.dto.CouponDiscount;
 import com.teamon5.livepick.ordercoupon.application.dto.OrderCouponInfo;
 import com.teamon5.livepick.orderevent.application.dto.AppliedCoupon;
+import com.teamon5.livepick.orderevent.application.dto.OrderCancelRequestedEvent;
 import com.teamon5.livepick.orderevent.application.dto.OrderCanceledEvent;
 import com.teamon5.livepick.orderevent.application.dto.OrderCreatedEvent;
 import com.teamon5.livepick.orderevent.application.dto.OrderItemLine;
@@ -24,6 +25,8 @@ final class OrderEventPayloads {
 
   static final String FULL_CANCEL = "FULL";
   static final String PAYMENT_FAILED = "PAYMENT_FAILED";
+  static final String BUYER = "BUYER";
+  static final String BUYER_REQUEST = "BUYER_REQUEST";
 
   private OrderEventPayloads() {
   }
@@ -53,6 +56,19 @@ final class OrderEventPayloads {
         order.getAccountUuid().toString(), FULL_CANCEL, false, itemLines(order),
         appliedCoupons(order, coupons), 0L, PAYMENT_FAILED, null,
         instant(order.getCanceledAt()));
+  }
+
+  // 구매자 전체 취소 요청이다. 환불 요청 금액은 결제 전이면 0, 결제 후면 남은 결제액 전부다.
+  static OrderCancelRequestedEvent buyerCancelRequested(Order order, String reasonDetail,
+      LocalDateTime requestedAt) {
+    List<String> orderItemUuids = order.getShops().stream()
+        .flatMap(shop -> shop.getItems().stream())
+        .map(item -> item.getOrderItemUuid().toString())
+        .toList();
+    return new OrderCancelRequestedEvent(order.getOrderUuid().toString(),
+        order.getCancelRequestUuid().toString(), order.getAccountUuid().toString(), FULL_CANCEL,
+        orderItemUuids, order.remainingPaidAmount(), BUYER, BUYER_REQUEST, reasonDetail,
+        instant(requestedAt));
   }
 
   // PG 결제창에 보이는 이름이다. 예: "울 니트 외 2건"
