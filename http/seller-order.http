@@ -61,3 +61,62 @@ Content-Type: application/json
 {
   "reasonDetail": " "
 }
+
+### [배송] 발송 - 송장 등록 (READY_FOR_SHIPPING → IN_DELIVERY)
+PATCH {{host}}/api/v1/seller/shops/{{shopId}}/orders/{{orderShopId}}/delivery
+X-Account-Id: {{accountId}}
+Content-Type: application/json
+
+{
+  "deliveryStatus": "IN_DELIVERY",
+  "courierCompany": "CJ",
+  "trackingNumber": "123456789012"
+}
+
+### [배송] 송장 수정 (배송 중)
+PATCH {{host}}/api/v1/seller/shops/{{shopId}}/orders/{{orderShopId}}/delivery
+X-Account-Id: {{accountId}}
+Content-Type: application/json
+
+{
+  "deliveryStatus": "IN_DELIVERY",
+  "courierCompany": "HANJIN",
+  "trackingNumber": "987654321098"
+}
+
+### [배송] 배송 완료 (IN_DELIVERY → DELIVERED)
+PATCH {{host}}/api/v1/seller/shops/{{shopId}}/orders/{{orderShopId}}/delivery
+X-Account-Id: {{accountId}}
+Content-Type: application/json
+
+{
+  "deliveryStatus": "DELIVERED"
+}
+
+### [배송] 409 - 이미 배송 완료 (ORDER4099) — 위 요청을 한 번 더
+PATCH {{host}}/api/v1/seller/shops/{{shopId}}/orders/{{orderShopId}}/delivery
+X-Account-Id: {{accountId}}
+Content-Type: application/json
+
+{
+  "deliveryStatus": "DELIVERED"
+}
+
+### [배송] 400 - 송장번호 없이 발송 (ORDER40017)
+PATCH {{host}}/api/v1/seller/shops/{{shopId}}/orders/{{orderShopId}}/delivery
+X-Account-Id: {{accountId}}
+Content-Type: application/json
+
+{
+  "deliveryStatus": "IN_DELIVERY",
+  "courierCompany": "CJ"
+}
+
+### [배송] 400 - 판매자가 바꿀 수 없는 상태 (ORDER40018)
+PATCH {{host}}/api/v1/seller/shops/{{shopId}}/orders/{{orderShopId}}/delivery
+X-Account-Id: {{accountId}}
+Content-Type: application/json
+
+{
+  "deliveryStatus": "RETURNED"
+}

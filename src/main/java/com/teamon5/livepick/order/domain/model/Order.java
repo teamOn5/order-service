@@ -134,6 +134,20 @@ public class Order {
     shops.forEach(shop -> shop.changeItemStatus(OrderItemStatus.CANCEL_REQUESTED));
   }
 
+  // 결제가 끝난(PAID) 주문만 배송을 진행한다. 취소 요청 중이거나 취소된 주문은 발송할 수 없다.
+  public OrderShop updateDelivery(UUID orderShopUuid, DeliveryStatus target,
+      String courierCompany, String trackingNumber, LocalDateTime now) {
+    if (status != OrderStatus.PAID) {
+      throw new BusinessException(OrderErrorCode.INVALID_ORDER_STATUS_TRANSITION);
+    }
+    OrderShop shop = shops.stream()
+        .filter(candidate -> candidate.getOrderShopUuid().equals(orderShopUuid))
+        .findFirst()
+        .orElseThrow(() -> new BusinessException(OrderErrorCode.ORDER_NOT_FOUND));
+    shop.updateDelivery(target, courierCompany, trackingNumber, now);
+    return shop;
+  }
+
   // 결제 실패·미결제 만료는 취소 요청 없이 오거나, 결제 전 취소 요청과 겹쳐 올 수 있다.
   public void cancelUnpaid(LocalDateTime now) {
     if (wasPaid() || (status != OrderStatus.CREATED && status != OrderStatus.CANCEL_REQUESTED)) {
