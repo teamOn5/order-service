@@ -15,6 +15,8 @@ public interface PaymentRepository {
 
   Optional<Payment> findByOrderUuid(UUID orderUuid);
 
+  Optional<Payment> findById(Long id);
+
   // 만료 시각이 지난 READY 결제를 오래된 순서로 가져온다. 상태는 처리할 때 다시 확인한다.
   List<UUID> findExpiredReadyPaymentUuids(LocalDateTime now, int limit);
 }

@@ -21,6 +21,7 @@ import com.teamon5.livepick.payment.domain.model.PaymentTransaction;
 import com.teamon5.livepick.payment.domain.repository.PaymentRepository;
 import com.teamon5.livepick.payment.domain.repository.PaymentTransactionRepository;
 import com.teamon5.livepick.payment.infrastructure.repository.PaymentOutboxEventRepositoryImpl;
+import com.teamon5.livepick.payment.infrastructure.repository.PaymentPendingCancelRepositoryImpl;
 import com.teamon5.livepick.payment.infrastructure.repository.PaymentRepositoryImpl;
 import com.teamon5.livepick.payment.infrastructure.repository.PaymentTransactionRepositoryImpl;
 import com.teamon5.livepick.support.MySqlIntegrationTest;
@@ -40,7 +41,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 @Import({PaymentCancelServiceImpl.class, PaymentRepositoryImpl.class,
     PaymentTransactionRepositoryImpl.class, PaymentEventPublishServiceImpl.class,
-    PaymentOutboxEventRepositoryImpl.class})
+    PaymentOutboxEventRepositoryImpl.class, PaymentPendingCancelRepositoryImpl.class})
 class PaymentCancelServiceIntegrationTest extends MySqlIntegrationTest {
 
   private static final long AMOUNT = 58_000L;
@@ -204,17 +205,25 @@ class PaymentCancelServiceIntegrationTest extends MySqlIntegrationTest {
   }
 
   @Test
-  void 승인_중인_결제는_재시도하도록_예외를_던지고_아무것도_바꾸지_않는다() {
+  void 승인_중인_결제는_취소_요청을_한_번만_저장해_두고_상태와_이벤트는_그대로_둔다() {
     Payment payment = readyPayment();
     payment.startApproval("pk-" + UUID.randomUUID(), AMOUNT, NOW);
     paymentRepository.save(payment);
+    PaymentCancelCommand command = command(payment, "FULL", AMOUNT, "SELLER_REQUEST");
 
-    assertThatThrownBy(() -> cancelService.cancel(
-        command(payment, "FULL", AMOUNT, "BUYER_REQUEST"), NOW))
-        .isInstanceOf(IllegalStateException.class);
+    cancelService.cancel(command, NOW);
+    cancelService.cancel(command, NOW);
 
     assertThat(status(payment)).isEqualTo("PROCESSING");
     assertThat(outboxCount(payment)).isZero();
+    assertThat(jdbcTemplate.queryForMap("SELECT status, cancel_type, refund_amount, reason"
+            + " FROM payment_pending_cancels WHERE cancel_request_uuid = ?",
+        command.cancelRequestUuid().toString()))
+        .containsEntry("status", "WAITING")
+        .containsEntry("cancel_type", "FULL")
+        .containsEntry("refund_amount", AMOUNT)
+        .containsEntry("reason", "SELLER_REQUEST");
+    verify(paymentGatewayClient, never()).cancel(anyString(), anyLong(), anyString(), any());
   }
 
   @Test

@@ -18,6 +18,7 @@ import com.teamon5.livepick.payment.domain.model.PaymentTransaction;
 import com.teamon5.livepick.payment.domain.repository.PaymentRepository;
 import com.teamon5.livepick.payment.domain.repository.PaymentTransactionRepository;
 import com.teamon5.livepick.payment.infrastructure.repository.PaymentOutboxEventRepositoryImpl;
+import com.teamon5.livepick.payment.infrastructure.repository.PaymentPendingCancelRepositoryImpl;
 import com.teamon5.livepick.payment.infrastructure.repository.PaymentProcessedEventRepositoryImpl;
 import com.teamon5.livepick.payment.infrastructure.repository.PaymentRepositoryImpl;
 import com.teamon5.livepick.payment.infrastructure.repository.PaymentTransactionRepositoryImpl;
@@ -42,7 +43,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 @Import({OrderEventServiceImpl.class, PaymentCancelServiceImpl.class,
     PaymentExpirationServiceImpl.class, PaymentProcessedEventRepositoryImpl.class,
     PaymentRepositoryImpl.class, PaymentTransactionRepositoryImpl.class,
-    PaymentEventPublishServiceImpl.class, PaymentOutboxEventRepositoryImpl.class})
+    PaymentEventPublishServiceImpl.class, PaymentOutboxEventRepositoryImpl.class,
+    PaymentPendingCancelRepositoryImpl.class})
 class PaymentCancelConcurrencyTest extends MySqlIntegrationTest {
 
   private static final int DELIVERY_COUNT = 10;
