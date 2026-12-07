@@ -11,6 +11,7 @@ import java.util.List;
 @JsonIgnoreProperties(ignoreUnknown = true)
 record TossPaymentResponse(
     String paymentKey,
+    String lastTransactionKey,
     String orderId,
     String status,
     String method,
@@ -23,7 +24,7 @@ record TossPaymentResponse(
   PaymentGatewayPayment toGatewayPayment() {
     List<PaymentGatewayCancel> gatewayCancels = cancels == null ? List.of()
         : cancels.stream().map(Cancel::toGatewayCancel).toList();
-    return new PaymentGatewayPayment(paymentKey, orderId, status, method, totalAmount,
+    return new PaymentGatewayPayment(paymentKey, lastTransactionKey, orderId, status, method, totalAmount,
         balanceAmount, toLocal(approvedAt), receipt == null ? null : receipt.url(),
         gatewayCancels);
   }
