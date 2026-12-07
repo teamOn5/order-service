@@ -16,8 +16,10 @@ import com.msa.common.core.error.BusinessException;
 import com.msa.common.event.EventEnvelope;
 import com.msa.common.event.EventErrorCode;
 import com.msa.common.event.EventJson;
+import com.msa.common.event.order.OrderCancelRequestedEvent;
 import com.msa.common.event.order.OrderCreatedEvent;
 import com.msa.common.event.order.OrderPaidEvent;
+import com.teamon5.livepick.payment.application.dto.PaymentCancelCommand;
 import com.teamon5.livepick.payment.domain.enums.PaymentStatus;
 import com.teamon5.livepick.payment.domain.exception.PaymentErrorCode;
 import com.teamon5.livepick.payment.domain.model.Payment;
@@ -45,6 +47,9 @@ class OrderEventServiceImplTest {
 
   @Mock
   private PaymentRepository paymentRepository;
+
+  @Mock
+  private PaymentCancelService paymentCancelService;
 
   @InjectMocks
   private OrderEventServiceImpl orderEventService;
@@ -100,7 +105,8 @@ class OrderEventServiceImplTest {
 
     orderEventService.handle(message);
 
-    verifyNoInteractions(paymentProcessedEventRepository, paymentRepository);
+    verifyNoInteractions(paymentProcessedEventRepository, paymentRepository,
+        paymentCancelService);
   }
 
   @Test
@@ -124,5 +130,52 @@ class OrderEventServiceImplTest {
         .isInstanceOf(BusinessException.class)
         .extracting("errorCode")
         .isEqualTo(EventErrorCode.EVENT_DESERIALIZE_FAILED);
+  }
+
+  @Test
+  void 주문_취소_요청을_받으면_처리_기록을_남기고_취소_요청_값을_그대로_넘긴다() {
+    UUID cancelRequest = UUID.randomUUID();
+    UUID item = UUID.randomUUID();
+    String message = cancelMessage(cancelRequest.toString(), List.of(item.toString()));
+    given(paymentProcessedEventRepository.markProcessed(
+        UUID.fromString(EventJson.readEventId(message)), "OrderCancelRequested"))
+        .willReturn(true);
+
+    orderEventService.handle(message);
+
+    ArgumentCaptor<PaymentCancelCommand> command =
+        ArgumentCaptor.forClass(PaymentCancelCommand.class);
+    verify(paymentCancelService).cancel(command.capture(), any());
+    assertThat(command.getValue()).isEqualTo(new PaymentCancelCommand(ORDER_UUID, cancelRequest,
+        "FULL", List.of(item), FINAL_AMOUNT, "BUYER_REQUEST"));
+  }
+
+  @Test
+  void 이미_처리한_취소_요청은_다시_취소하지_않는다() {
+    given(paymentProcessedEventRepository.markProcessed(any(), any())).willReturn(false);
+
+    orderEventService.handle(cancelMessage(UUID.randomUUID().toString(), List.of()));
+
+    verifyNoInteractions(paymentCancelService);
+  }
+
+  @Test
+  void 취소_요청_UUID나_상품_목록_형식이_틀리면_형식_오류로_알린다() {
+    given(paymentProcessedEventRepository.markProcessed(any(), any())).willReturn(true);
+
+    assertThatThrownBy(() -> orderEventService.handle(cancelMessage("bad", List.of())))
+        .extracting("errorCode")
+        .isEqualTo(EventErrorCode.EVENT_DESERIALIZE_FAILED);
+    assertThatThrownBy(() -> orderEventService.handle(
+        cancelMessage(UUID.randomUUID().toString(), null)))
+        .extracting("errorCode")
+        .isEqualTo(EventErrorCode.EVENT_DESERIALIZE_FAILED);
+    verifyNoInteractions(paymentCancelService);
+  }
+
+  private static String cancelMessage(String cancelRequestUuid, List<String> orderItemUuids) {
+    return EventJson.toJson(EventEnvelope.of(new OrderCancelRequestedEvent(
+        ORDER_UUID.toString(), cancelRequestUuid, UUID.randomUUID().toString(), "FULL",
+        orderItemUuids, FINAL_AMOUNT, "BUYER", "BUYER_REQUEST", "단순 변심", ORDERED_AT)));
   }
 }

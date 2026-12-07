@@ -20,6 +20,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 @Import({OrderEventServiceImpl.class, PaymentProcessedEventRepositoryImpl.class,
     PaymentRepositoryImpl.class})
@@ -32,6 +33,9 @@ class OrderEventConcurrencyTest extends MySqlIntegrationTest {
 
   @Autowired
   private JdbcTemplate jdbcTemplate;
+
+  @MockitoBean
+  private PaymentCancelService paymentCancelService;
 
   @Test
   void 같은_이벤트를_동시에_여러_번_받아도_결제는_한_건이다() throws Exception {

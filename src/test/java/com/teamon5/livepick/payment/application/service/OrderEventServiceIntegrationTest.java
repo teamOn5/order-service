@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 @Import({OrderEventServiceImpl.class, PaymentProcessedEventRepositoryImpl.class,
     PaymentRepositoryImpl.class})
@@ -27,6 +28,9 @@ class OrderEventServiceIntegrationTest extends MySqlIntegrationTest {
 
   @Autowired
   private JdbcTemplate jdbcTemplate;
+
+  @MockitoBean
+  private PaymentCancelService paymentCancelService;
 
   @Test
   void 주문_생성을_받으면_결제_대기와_처리_기록이_함께_저장된다() {
