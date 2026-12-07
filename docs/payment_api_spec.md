@@ -159,10 +159,12 @@ failUrl로 받은 값을 알린다.
 |---|---|---|---|
 | `PAYMENT_AMOUNT_MISMATCH` | `PAYMENT4000` | 400 | 결제 금액이 주문 금액과 다릅니다. |
 | `INVALID_PAYMENT_INFO` | `PAYMENT4001` | 400 | 결제 금액은 1원 이상이어야 하고, 주문명은 1~100자, 결제 키는 1~200자, 실패 코드는 1~100자여야 합니다. (도메인 생성·전이 값 검증, #107) |
+| `INVALID_OUTBOX_EVENT` | `PAYMENT4002` | 400 | 이벤트 타입은 50자, 집계 타입은 30자, 토픽은 100자 이하여야 하고 본문이 있어야 합니다. (Outbox 저장 값 검증, #116) |
 | `PAYMENT_REJECTED` | `PAYMENT4020` | 402 | 결제가 승인되지 않았습니다. |
 | `PAYMENT_NOT_FOUND` | `PAYMENT4040` | 404 | 결제를 찾을 수 없습니다. |
 | `PAYMENT_NOT_READY` | `PAYMENT4090` | 409 | 결제를 준비하고 있습니다. 잠시 후 다시 시도해 주세요. |
 | `PAYMENT_IN_PROGRESS` | `PAYMENT4091` | 409 | 결제를 처리하고 있습니다. |
 | `INVALID_PAYMENT_STATUS` | `PAYMENT4092` | 409 | 현재 결제 상태에서 처리할 수 없습니다. |
+| `INVALID_OUTBOX_STATUS_TRANSITION` | `PAYMENT4093` | 409 | 이미 발행했거나 발행을 포기한 이벤트입니다. (Outbox 릴레이, #116) |
 
 필요한 코드는 구현하는 이슈에서 이 표에 이어 추가한다.
