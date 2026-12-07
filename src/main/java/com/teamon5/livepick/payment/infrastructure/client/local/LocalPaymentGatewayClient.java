@@ -33,8 +33,9 @@ public class LocalPaymentGatewayClient implements PaymentGatewayClient {
       return PaymentGatewayResult.failed("REJECT_CARD_COMPANY", "결제 승인이 거절되었습니다.");
     }
     PaymentGatewayPayment approved = new PaymentGatewayPayment(paymentKey,
-        paymentUuid.toString(), "DONE", "카드", amount, amount, LocalDateTime.now(),
-        "https://dashboard.tosspayments.com/receipt/local/" + paymentKey, List.of());
+        "local_approve_" + idempotencyKey, paymentUuid.toString(), "DONE", "카드", amount, amount,
+        LocalDateTime.now(), "https://dashboard.tosspayments.com/receipt/local/" + paymentKey,
+        List.of());
     payments.put(paymentKey, approved);
     if (paymentKey.startsWith(UNKNOWN_PREFIX)) {
       return PaymentGatewayResult.unknown(null, "로컬 대체 구현: 응답 없음");
@@ -50,7 +51,8 @@ public class LocalPaymentGatewayClient implements PaymentGatewayClient {
       return PaymentGatewayResult.unknown("NOT_FOUND_PAYMENT", "존재하지 않는 결제 정보 입니다.");
     }
     long balance = payment.balanceAmount() - cancelAmount;
-    PaymentGatewayPayment canceled = new PaymentGatewayPayment(paymentKey, payment.orderId(),
+    PaymentGatewayPayment canceled = new PaymentGatewayPayment(paymentKey,
+        "local_cancel_" + idempotencyKey, payment.orderId(),
         balance == 0 ? "CANCELED" : "PARTIAL_CANCELED", payment.method(),
         payment.totalAmount(), balance, payment.approvedAt(), payment.receiptUrl(),
         List.of(new PaymentGatewayCancel(idempotencyKey.toString(), cancelAmount,

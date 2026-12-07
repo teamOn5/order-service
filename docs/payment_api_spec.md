@@ -83,12 +83,14 @@ successUrl로 받은 값으로 토스 승인을 요청한다.
 처리
 
 1. 본인 결제인지, `amount`가 `payments.amount`와 같은지 확인한다. 다르면 토스를 부르지 않는다.
-2. `READY`이고 만료 전이면 조건부 UPDATE로 `PROCESSING` + `payment_key` 저장, 승인 거래(`APPROVE`, `PROCESSING`)를 만든다. 경합에서 진 요청은 `409`.
+2. `READY`이고 만료 전이면 `PROCESSING` + `payment_key` 저장, 승인 거래(`APPROVE`, `PROCESSING`)를 만든다. 동시에 시작해 낙관적 락 충돌이 나면 한 번 다시 읽어 현재 상태로 응답한다(`409 PAYMENT4091` 등).
 3. 트랜잭션 밖에서 토스 승인 API를 부른다. (`Idempotency-Key` = 거래 UUID)
 4. 결과 반영 (각각 한 트랜잭션, Outbox 포함)
    - 성공: `APPROVED`, 결제수단·영수증·승인 시각 저장 + `PaymentApproved`
    - 실패(카드 거절 등 결제 실패로 확정된 오류): `FAILED` + `PaymentFailed`
    - 타임아웃·5xx·네트워크 오류·결과를 판단할 수 없는 오류: 거래 `UNKNOWN`, 결제 `PROCESSING` 유지, 이벤트 없음 (P-14 보정)
+   - 성공 응답이어도 토스 상태가 `DONE`이 아니거나 금액·paymentKey가 다르면 승인으로 확정하지 않고 `UNKNOWN`으로 둔다 (error 로그).
+   - 결과 반영(트랜잭션 2)이 실패하면 거래·결제가 `PROCESSING`으로 남고 `202`로 응답한다. 보정(P-14)이 오래된 `PROCESSING` 승인 거래도 확인한다.
    - 토스 오류 코드별 분류는 4장을 따른다. 우리 쪽 설정 오류(잘못된 키 등)는 사용자 결제 실패로 보지 않고 `UNKNOWN`으로 둔다.
 
 응답
@@ -96,13 +98,13 @@ successUrl로 받은 값으로 토스 승인을 요청한다.
 | HTTP | 경우 | data |
 |---|---|---|
 | `200` | 승인 성공, 또는 같은 `paymentKey`로 이미 승인된 결제 (재요청) | `paymentId`, `orderId`, `status=APPROVED`, `amount`, `method`, `approvedAt`, `receiptUrl` |
-| `202` | 결과 확인 중 (`UNKNOWN`) | `paymentId`, `orderId`, `status=PROCESSING` |
+| `202` | 결과 확인 중 (`UNKNOWN`, 또는 토스 호출 뒤 결과 저장 실패). 본문 `status=202`, `code=COMMON2020` | `paymentId`, `orderId`, `status=PROCESSING`, `amount` |
 
 | 오류 | 경우 |
 |---|---|
 | `400 COMMON4000` | 요청 형식 오류 |
 | `400 PAYMENT4000` | 금액 불일치 (상태 변경 없음) |
-| `402 PAYMENT4020` | 토스가 결제를 거절함. 결제는 `FAILED`, 주문은 취소된다. `detail`에 토스 코드 |
+| `402 PAYMENT4020` | 토스가 결제를 거절함. 결제는 `FAILED`, 주문은 취소된다. `errors[0]` = `{field: "failCode", value: 토스 코드, reason: 토스 메시지}` |
 | `404 PAYMENT4040` | 결제가 없거나 다른 사람의 결제 |
 | `409 PAYMENT4091` | 이미 승인 처리 중 (`PROCESSING`) |
 | `409 PAYMENT4092` | 결제할 수 없는 상태 (`EXPIRED`, `FAILED`, `CANCELED` 등, 또는 `expires_at` 경과) |

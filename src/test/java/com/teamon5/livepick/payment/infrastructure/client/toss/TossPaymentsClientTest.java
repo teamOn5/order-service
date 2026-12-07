@@ -59,6 +59,7 @@ class TossPaymentsClientTest {
     assertThat(result.outcome()).isEqualTo(PaymentGatewayOutcome.SUCCESS);
     PaymentGatewayPayment payment = result.payment();
     assertThat(payment.paymentKey()).isEqualTo(PAYMENT_KEY);
+    assertThat(payment.lastTransactionKey()).isEqualTo("txkey1");
     assertThat(payment.orderId()).isEqualTo(PAYMENT_UUID.toString());
     assertThat(payment.status()).isEqualTo("DONE");
     assertThat(payment.method()).isEqualTo("카드");
@@ -203,7 +204,7 @@ class TossPaymentsClientTest {
 
   private static String payment(String status, long balanceAmount, String cancels) {
     return "{\"mId\":\"tvivarepublica\",\"paymentKey\":\"" + PAYMENT_KEY + "\","
-        + "\"orderId\":\"" + PAYMENT_UUID + "\",\"orderName\":\"울 니트 외 1건\","
+        + "\"lastTransactionKey\":\"txkey1\",\"orderId\":\"" + PAYMENT_UUID + "\",\"orderName\":\"울 니트 외 1건\","
         + "\"status\":\"" + status + "\",\"method\":\"카드\",\"totalAmount\":58000,"
         + "\"balanceAmount\":" + balanceAmount + ","
         + "\"approvedAt\":\"2026-12-07T10:05:00+09:00\","
