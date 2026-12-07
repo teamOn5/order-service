@@ -27,6 +27,16 @@ public class PaymentQueryServiceImpl implements PaymentQueryService {
     return payment;
   }
 
+  // 다른 사람의 결제는 있다는 사실도 알리지 않도록 없는 결제와 같은 404로 응답한다.
+  @Override
+  public Payment getPayment(UUID accountUuid, UUID paymentUuid) {
+    requireAccount(accountUuid);
+    Payment payment = paymentRepository.findByPaymentUuid(paymentUuid)
+        .orElseThrow(() -> new BusinessException(PaymentErrorCode.PAYMENT_NOT_FOUND));
+    payment.verifyOwner(accountUuid);
+    return payment;
+  }
+
   private static void requireAccount(UUID accountUuid) {
     if (accountUuid == null) {
       throw new BusinessException(CommonErrorCode.UNAUTHORIZED);

@@ -68,4 +68,37 @@ class PaymentQueryServiceImplTest {
         .isEqualTo(CommonErrorCode.UNAUTHORIZED);
     verifyNoInteractions(paymentRepository);
   }
+
+  @Test
+  void 결제_ID로_본인_결제를_돌려준다() {
+    Payment payment = Payment.create(ORDER, ACCOUNT, "머그", 13_000L, LocalDateTime.now());
+    given(paymentRepository.findByPaymentUuid(payment.getPaymentUuid()))
+        .willReturn(Optional.of(payment));
+
+    assertThat(paymentQueryService.getPayment(ACCOUNT, payment.getPaymentUuid()))
+        .isSameAs(payment);
+  }
+
+  @Test
+  void 결제_ID로_조회할_때_없거나_다른_사람의_결제면_같은_404로_숨긴다() {
+    Payment others = Payment.create(ORDER, UUID.randomUUID(), "머그", 13_000L,
+        LocalDateTime.now());
+    given(paymentRepository.findByPaymentUuid(others.getPaymentUuid()))
+        .willReturn(Optional.of(others));
+
+    assertThatThrownBy(() -> paymentQueryService.getPayment(ACCOUNT, others.getPaymentUuid()))
+        .extracting("errorCode")
+        .isEqualTo(PaymentErrorCode.PAYMENT_NOT_FOUND);
+    assertThatThrownBy(() -> paymentQueryService.getPayment(ACCOUNT, UUID.randomUUID()))
+        .extracting("errorCode")
+        .isEqualTo(PaymentErrorCode.PAYMENT_NOT_FOUND);
+  }
+
+  @Test
+  void 결제_ID로_조회할_때_계정이_없으면_조회하지_않는다() {
+    assertThatThrownBy(() -> paymentQueryService.getPayment(null, UUID.randomUUID()))
+        .extracting("errorCode")
+        .isEqualTo(CommonErrorCode.UNAUTHORIZED);
+    verifyNoInteractions(paymentRepository);
+  }
 }

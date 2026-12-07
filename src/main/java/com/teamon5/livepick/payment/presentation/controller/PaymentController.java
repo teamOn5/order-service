@@ -11,6 +11,7 @@ import com.teamon5.livepick.payment.domain.exception.PaymentErrorCode;
 import com.teamon5.livepick.payment.presentation.controller.docs.PaymentControllerDocs;
 import com.teamon5.livepick.payment.presentation.dto.PaymentConfirmRequest;
 import com.teamon5.livepick.payment.presentation.dto.PaymentConfirmResponse;
+import com.teamon5.livepick.payment.presentation.dto.PaymentDetailResponse;
 import com.teamon5.livepick.payment.presentation.dto.PaymentFailRequest;
 import com.teamon5.livepick.payment.presentation.dto.PaymentFailResponse;
 import com.teamon5.livepick.payment.presentation.dto.PaymentPrepareResponse;
@@ -51,6 +52,15 @@ public class PaymentController implements PaymentControllerDocs {
       @PathVariable UUID orderId) {
     return ApiResponses.ok(
         PaymentPrepareResponse.from(paymentQueryService.getPaymentForOrder(accountId, orderId)));
+  }
+
+  @Override
+  @GetMapping("/{paymentId}")
+  public ResponseEntity<ApiResponse<PaymentDetailResponse>> getPayment(
+      @RequestHeader(value = "X-Account-Id", required = false) UUID accountId,
+      @PathVariable UUID paymentId) {
+    return ApiResponses.ok(
+        PaymentDetailResponse.from(paymentQueryService.getPayment(accountId, paymentId)));
   }
 
   // 승인 200, 결과 확인 중 202, PG 거절 402(errors에 PG 오류 코드)로 응답한다.
