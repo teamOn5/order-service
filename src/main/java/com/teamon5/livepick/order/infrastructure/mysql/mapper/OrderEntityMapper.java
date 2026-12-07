@@ -9,6 +9,7 @@ import com.teamon5.livepick.order.domain.model.ProductSnapshot;
 import com.teamon5.livepick.order.domain.model.PurchaseSource;
 import com.teamon5.livepick.order.domain.model.Receiver;
 import com.teamon5.livepick.order.domain.model.SellerOrder;
+import com.teamon5.livepick.order.domain.model.Shipment;
 import com.teamon5.livepick.order.infrastructure.mysql.entity.OrderEntity;
 import com.teamon5.livepick.order.infrastructure.mysql.entity.OrderItemEntity;
 import com.teamon5.livepick.order.infrastructure.mysql.entity.OrderShopEntity;
@@ -35,11 +36,13 @@ public final class OrderEntityMapper {
   }
 
   public static OrderShopEntity toEntity(OrderShop shop, Long orderId, LocalDateTime orderedAt) {
+    Shipment shipment = shop.getShipment();
     return new OrderShopEntity(shop.getId(), shop.getOrderShopUuid(), orderId,
         shop.getShopUuid(), shop.getShopName(), shop.getShopImageUrl(), shop.getRegularAmount(),
         shop.getProductAmount(), shop.getDiscountAmount(), shop.getDeliveryFee(),
         shop.getPaymentAmount(), shop.getDeliveryPolicySnapshot(), shop.getDeliveryRequest(),
-        shop.getDeliveryStatus(), orderedAt);
+        shop.getDeliveryStatus(), shipment.courierCompany(), shipment.trackingNumber(),
+        shipment.shippedAt(), shipment.deliveredAt(), orderedAt);
   }
 
   public static OrderItemEntity toEntity(OrderItem item, Long orderShopId) {
@@ -83,7 +86,9 @@ public final class OrderEntityMapper {
     return OrderShop.restore(entity.getId(), entity.getOrderShopUuid(), entity.getShopUuid(),
         entity.getShopName(), entity.getShopImageUrl(), entity.getDeliveryFee(),
         entity.getDeliveryPolicySnapshot(), entity.getDeliveryRequest(),
-        entity.getDeliveryStatus(), items.stream().map(OrderEntityMapper::toDomain).toList());
+        entity.getDeliveryStatus(), new Shipment(entity.getCourierCompany(),
+            entity.getTrackingNumber(), entity.getShippedAt(), entity.getDeliveredAt()),
+        items.stream().map(OrderEntityMapper::toDomain).toList());
   }
 
   private static OrderItem toDomain(OrderItemEntity entity) {

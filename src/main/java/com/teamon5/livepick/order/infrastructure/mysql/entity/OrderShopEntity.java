@@ -66,6 +66,18 @@ public class OrderShopEntity {
   @Column(name = "delivery_status", nullable = false, length = 30)
   private DeliveryStatus deliveryStatus;
 
+  @Column(name = "courier_company", length = 50)
+  private String courierCompany;
+
+  @Column(name = "tracking_number", length = 100)
+  private String trackingNumber;
+
+  @Column(name = "shipped_at")
+  private LocalDateTime shippedAt;
+
+  @Column(name = "delivered_at")
+  private LocalDateTime deliveredAt;
+
   // 판매자 주문 목록의 정렬·기간 기준이다. 주문 시각과 같은 값으로 넣어 orders와 어긋나지 않게 한다.
   @Column(name = "created_at", nullable = false, updatable = false)
   private LocalDateTime createdAt;
@@ -73,7 +85,9 @@ public class OrderShopEntity {
   public OrderShopEntity(Long id, UUID orderShopUuid, Long orderId, UUID shopUuid,
       String shopName, String shopImageUrl, long regularAmount, long productAmount,
       long discountAmount, long deliveryFee, long paymentAmount, String deliveryPolicySnapshot,
-      String deliveryRequest, DeliveryStatus deliveryStatus, LocalDateTime createdAt) {
+      String deliveryRequest, DeliveryStatus deliveryStatus, String courierCompany,
+      String trackingNumber, LocalDateTime shippedAt, LocalDateTime deliveredAt,
+      LocalDateTime createdAt) {
     this.id = id;
     this.orderShopUuid = orderShopUuid;
     this.orderId = orderId;
@@ -88,6 +102,10 @@ public class OrderShopEntity {
     this.deliveryPolicySnapshot = deliveryPolicySnapshot;
     this.deliveryRequest = deliveryRequest;
     this.deliveryStatus = deliveryStatus;
+    this.courierCompany = courierCompany;
+    this.trackingNumber = trackingNumber;
+    this.shippedAt = shippedAt;
+    this.deliveredAt = deliveredAt;
     this.createdAt = createdAt;
   }
 }

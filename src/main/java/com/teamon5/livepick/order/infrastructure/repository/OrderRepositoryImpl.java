@@ -24,10 +24,12 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
+import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Repository;
 
 @Repository
@@ -42,12 +44,16 @@ public class OrderRepositoryImpl implements OrderRepository {
   private final OrderJpaRepository orderJpaRepository;
   private final OrderShopJpaRepository orderShopJpaRepository;
   private final OrderItemJpaRepository orderItemJpaRepository;
+  private final EntityManager entityManager;
 
   // 하위 행은 주문·쇼핑몰의 생성 id가 있어야 저장할 수 있고, 반환하는 주문은 증가한 version을 가져야
   // 다음 저장에서 낙관적 락 충돌로 오인되지 않으므로 주문을 먼저 flush한다.
   @Override
   public Order save(Order order) {
     OrderEntity saved = orderJpaRepository.saveAndFlush(OrderEntityMapper.toEntity(order));
+    if (order.getVersion() != null && order.getVersion().equals(saved.getVersion())) {
+      incrementVersion(saved);
+    }
     List<OrderShopEntity> shops = new ArrayList<>();
     List<OrderItemEntity> items = new ArrayList<>();
     for (OrderShop shop : order.getShops()) {
@@ -60,6 +66,15 @@ public class OrderRepositoryImpl implements OrderRepository {
           .toList()));
     }
     return OrderEntityMapper.toDomain(saved, shops, items);
+  }
+
+  // 배송 변경처럼 orders 행이 그대로여도 version을 올려, 같은 주문의 모든 변경을 낙관적 락으로 직렬화한다.
+  // 그러지 않으면 발송과 취소 요청이 동시에 성공해 취소 요청 중인 주문이 배송 중이 될 수 있다.
+  private void incrementVersion(OrderEntity order) {
+    if (orderJpaRepository.incrementVersion(order.getId(), order.getVersion()) == 0) {
+      throw new ObjectOptimisticLockingFailureException(OrderEntity.class, order.getId());
+    }
+    entityManager.refresh(order);
   }
 
   @Override
