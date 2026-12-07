@@ -243,7 +243,7 @@ class PaymentCancelServiceIntegrationTest extends MySqlIntegrationTest {
     payment.startApproval("pk-" + UUID.randomUUID(), AMOUNT, NOW);
     payment = paymentRepository.save(payment);
     PaymentTransaction approve = transactionRepository.save(
-        PaymentTransaction.approve(payment.getId(), AMOUNT));
+        PaymentTransaction.approve(payment.getId(), AMOUNT, LocalDateTime.now()));
     approve.succeed("approve-txkey", NOW);
     transactionRepository.save(approve);
     payment.approve("카드", "https://receipt", NOW);

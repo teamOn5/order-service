@@ -15,6 +15,7 @@ import com.teamon5.livepick.payment.domain.repository.PaymentTransactionReposito
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -54,7 +55,7 @@ public class PaymentCancelServiceImpl implements PaymentCancelService {
         .orElseThrow(() -> new IllegalStateException(
             "취소할 결제가 아직 없습니다: orderUuid=" + command.orderUuid()));
     if (!FULL.equals(command.cancelType())) {
-      publishCancelFailed(payment, command, PARTIAL_CANCEL_NOT_SUPPORTED,
+      publishCancelFailed(payment, command.cancelRequestUuid(), PARTIAL_CANCEL_NOT_SUPPORTED,
           "부분 취소는 아직 지원하지 않습니다.", now);
       return;
     }
@@ -62,7 +63,7 @@ public class PaymentCancelServiceImpl implements PaymentCancelService {
       case READY -> cancelBeforePayment(payment, command, now);
       case APPROVED -> refund(payment, command, now);
       case PROCESSING -> holdUntilSettled(payment, command);
-      case FAILED, EXPIRED, CANCELED -> publishCancelFailed(payment, command,
+      case FAILED, EXPIRED, CANCELED -> publishCancelFailed(payment, command.cancelRequestUuid(),
           PAYMENT_ALREADY_CLOSED, "이미 끝난 결제입니다.", now);
       // 부분 취소(D-5)가 정해지기 전에는 생기지 않는 상태라 재시도 후 DLQ로 보낸다.
       default -> throw new IllegalStateException("지금 취소할 수 없는 결제 상태입니다: paymentUuid="
@@ -74,7 +75,7 @@ public class PaymentCancelServiceImpl implements PaymentCancelService {
       LocalDateTime now) {
     payment.cancelBeforePayment(now);
     Payment saved = paymentRepository.save(payment);
-    publishCanceled(saved, command, 0L, now);
+    publishCanceled(saved, command.cancelRequestUuid(), command.orderItemUuids(), 0L, now);
   }
 
   // 승인 결과를 모르는 채로 환불할 수 없으므로 요청을 저장해 두고, 승인이 끝나면 이어서 처리한다.
@@ -112,16 +113,34 @@ public class PaymentCancelServiceImpl implements PaymentCancelService {
             command.cancelRequestUuid(), command.orderItemUuids(), cancelReason));
     PaymentGatewayResult result = paymentGatewayClient.cancel(payment.getPaymentKey(), amount,
         cancelReason, UUID.fromString(transaction.getIdempotencyKey()));
+    applyRefundResult(payment, transaction, result, now);
+  }
+
+  @Override
+  @Transactional
+  public void completeRefund(UUID transactionUuid, PaymentGatewayResult result,
+      LocalDateTime now) {
+    PaymentTransaction transaction = paymentTransactionRepository
+        .findByTransactionUuid(transactionUuid)
+        .orElseThrow(() -> new IllegalStateException("환불 거래가 없습니다: " + transactionUuid));
+    Payment payment = paymentRepository.findById(transaction.getPaymentId())
+        .orElseThrow(() -> new IllegalStateException(
+            "환불 거래의 결제가 없습니다: paymentId=" + transaction.getPaymentId()));
+    applyRefundResult(payment, transaction, result, now);
+  }
+
+  private void applyRefundResult(Payment payment, PaymentTransaction transaction,
+      PaymentGatewayResult result, LocalDateTime now) {
     switch (result.outcome()) {
-      case SUCCESS -> completeOrHold(payment, transaction, command, result.payment(), now);
-      case FAILED -> rejectRefund(payment, transaction, command, result, now);
+      case SUCCESS -> completeOrHold(payment, transaction, result.payment(), now);
+      case FAILED -> rejectRefund(payment, transaction, result, now);
       case UNKNOWN -> hold(transaction, detail(result.failCode(), result.failMessage()));
     }
   }
 
   // PG가 성공이라고 해도 전액 취소 상태가 아니면 환불로 확정하지 않고 보정(P-14)에 맡긴다.
   private void completeOrHold(Payment payment, PaymentTransaction transaction,
-      PaymentCancelCommand command, PaymentGatewayPayment canceled, LocalDateTime now) {
+      PaymentGatewayPayment canceled, LocalDateTime now) {
     if (!PG_CANCELED.equals(canceled.status()) || canceled.balanceAmount() != 0) {
       log.error("PG 취소 응답이 전액 취소와 맞지 않습니다. paymentUuid={}, status={}, balanceAmount={}",
           payment.getPaymentUuid(), canceled.status(), canceled.balanceAmount());
@@ -134,14 +153,16 @@ public class PaymentCancelServiceImpl implements PaymentCancelService {
     payment.completeFullRefund(now);
     paymentTransactionRepository.save(transaction);
     Payment saved = paymentRepository.save(payment);
-    publishCanceled(saved, command, amount, now);
+    publishCanceled(saved, transaction.getCancelRequestUuid(),
+        transaction.getOrderItemUuids(), amount, now);
   }
 
   private void rejectRefund(Payment payment, PaymentTransaction transaction,
-      PaymentCancelCommand command, PaymentGatewayResult rejected, LocalDateTime now) {
+      PaymentGatewayResult rejected, LocalDateTime now) {
     transaction.fail(null, rejected.failCode(), rejected.failMessage());
     paymentTransactionRepository.save(transaction);
-    publishCancelFailed(payment, command, rejected.failCode(), rejected.failMessage(), now);
+    publishCancelFailed(payment, transaction.getCancelRequestUuid(), rejected.failCode(),
+        rejected.failMessage(), now);
   }
 
   // 환불됐는지 모르므로 결제는 APPROVED로 두고 이벤트도 보내지 않는다.
@@ -150,19 +171,19 @@ public class PaymentCancelServiceImpl implements PaymentCancelService {
     paymentTransactionRepository.save(transaction);
   }
 
-  private void publishCanceled(Payment payment, PaymentCancelCommand command,
-      long canceledAmount, LocalDateTime now) {
+  private void publishCanceled(Payment payment, UUID cancelRequestUuid,
+      List<UUID> orderItemUuids, long canceledAmount, LocalDateTime now) {
     paymentEventPublishService.publish(new PaymentCanceledEvent(
         payment.getPaymentUuid().toString(), payment.getOrderUuid().toString(),
-        command.cancelRequestUuid().toString(), FULL, command.orderItemUuidStrings(),
+        cancelRequestUuid.toString(), FULL, orderItemUuids.stream().map(UUID::toString).toList(),
         canceledAmount, REASON_CANCEL_REQUESTED, instant(now)));
   }
 
-  private void publishCancelFailed(Payment payment, PaymentCancelCommand command,
-      String failCode, String failMessage, LocalDateTime now) {
+  private void publishCancelFailed(Payment payment, UUID cancelRequestUuid, String failCode,
+      String failMessage, LocalDateTime now) {
     paymentEventPublishService.publish(new PaymentCancelFailedEvent(
         payment.getPaymentUuid().toString(), payment.getOrderUuid().toString(),
-        command.cancelRequestUuid().toString(), failCode, failMessage, instant(now)));
+        cancelRequestUuid.toString(), failCode, failMessage, instant(now)));
   }
 
   static String cancelReason(String reason) {

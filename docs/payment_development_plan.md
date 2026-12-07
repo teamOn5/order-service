@@ -29,12 +29,12 @@
 | READY 생성 (D-1) | `OrderCreated`를 받을 때 만든다. 결제 준비 조회 때 아직 없으면 `409 PAYMENT4090`, 프론트가 다시 조회한다 (#103) |
 | 토스 연동 (D-2) | 결제위젯 v2. `customerKey` = 계정 UUID. 사용자가 결제창을 닫거나 취소(`PAY_PROCESS_CANCELED`)하면 `READY`를 유지하고 이벤트를 보내지 않는다 (#103) |
 | 식별자·경로 (D-3) | 토스 `orderId` = `paymentId`(결제 UUID). `GET /api/v1/payments/orders/{orderId}`, `POST /api/v1/payments/{paymentId}/confirm`, `POST /api/v1/payments/{paymentId}/fail`, `GET /api/v1/payments/{paymentId}` (#103) |
+| PG 보정 (D-4) | 1분마다 `UNKNOWN` 거래와 5분 지난 `PROCESSING` 거래를 토스 조회로 확인한다. 다음 확인까지 1분부터 두 배씩 늘려 최대 1시간, 최대 10회(약 5시간)까지 확인하고, 끝내 모르면 error 로그로 운영자 확인을 요청한다. 토스에 반영되지 않았으면 같은 멱등 키로 다시 요청한다 (#148) |
 
 ## 결정 필요
 
 | # | 항목 | 관련 |
 |---|---|---|
-| D-4 | PG `UNKNOWN` 보정 주기와 최대 재조회 횟수, 끝내 모를 때의 처리 | P-14 |
 | D-5 | 부분 취소 금액 배분 (AGENTS.md 4-1 미결정, order O-21과 같은 결정) | P-13 |
 
 ## 백로그
@@ -53,9 +53,9 @@
 | P-09 | 3. 결제 | feat : 결제 조회 API | P-07 | - | 완료 | #135 |
 | P-10 | 4. 만료 | feat : 미결제 15분 만료 스케줄러 | P-03·04 | - | 완료 | #137 |
 | P-11 | 5. 취소 | feat : 주문 취소 요청 처리 (READY 취소·전체 환불) | P-03·04·06 | - | 완료 | #140 |
-| P-12 | 5. 취소 | feat : 결제 승인과 취소 요청이 겹칠 때 환불 이어 처리 | P-07·11 | - | 진행 | #144 |
+| P-12 | 5. 취소 | feat : 결제 승인과 취소 요청이 겹칠 때 환불 이어 처리 | P-07·11 | - | 완료 | #144 |
 | P-13 | 5. 취소 | feat : 부분 환불 (정책 확정 후) | P-11 | D-5 | 보류 (4-1 부분 취소 정책) | - |
-| P-14 | 6. 보정 | feat : PG UNKNOWN 보정 스케줄러 | P-07·11 | D-4 | 결정 필요 | - |
+| P-14 | 6. 보정 | feat : PG UNKNOWN 보정 스케줄러 | P-07·11 | D-4 | 진행 | #148 |
 | P-15 | 7. 연동·운영 | refactor : common-event 결제 이벤트로 전환 | P-03 | CM-2·3 배포 | 선행 필요 | - |
 | P-16 | 7. 연동·운영 | chore : Gateway 결제 API 라우팅 | P-05 | gateway 담당 (GW-1) | 선행 필요 | - |
 

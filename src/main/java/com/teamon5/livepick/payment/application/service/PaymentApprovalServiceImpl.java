@@ -48,7 +48,7 @@ public class PaymentApprovalServiceImpl implements PaymentApprovalService {
     payment.startApproval(paymentKey, amount, now);
     Payment saved = paymentRepository.save(payment);
     PaymentTransaction transaction = paymentTransactionRepository.save(
-        PaymentTransaction.approve(saved.getId(), amount));
+        PaymentTransaction.approve(saved.getId(), amount, now));
     return PaymentApprovalStart.started(saved, transaction);
   }
 

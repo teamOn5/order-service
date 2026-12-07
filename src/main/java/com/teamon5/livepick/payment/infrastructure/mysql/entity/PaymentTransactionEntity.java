@@ -78,11 +78,18 @@ public class PaymentTransactionEntity {
   @Column(name = "succeeded_at")
   private LocalDateTime succeededAt;
 
+  @Column(name = "reconcile_count", nullable = false)
+  private int reconcileCount;
+
+  @Column(name = "next_reconcile_at")
+  private LocalDateTime nextReconcileAt;
+
   public PaymentTransactionEntity(Long id, UUID transactionUuid, Long paymentId,
       Long parentTransactionId, PaymentTransactionType type, long requestedAmount,
       PaymentTransactionStatus status, String idempotencyKey, String pgTransactionKey,
       UUID cancelRequestUuid, List<UUID> orderItemUuids, String cancelReason,
-      Integer httpStatus, String failCode, String failMessage, LocalDateTime succeededAt) {
+      Integer httpStatus, String failCode, String failMessage, LocalDateTime succeededAt,
+      int reconcileCount, LocalDateTime nextReconcileAt) {
     this.id = id;
     this.transactionUuid = transactionUuid;
     this.paymentId = paymentId;
@@ -99,5 +106,7 @@ public class PaymentTransactionEntity {
     this.failCode = failCode;
     this.failMessage = failMessage;
     this.succeededAt = succeededAt;
+    this.reconcileCount = reconcileCount;
+    this.nextReconcileAt = nextReconcileAt;
   }
 }
