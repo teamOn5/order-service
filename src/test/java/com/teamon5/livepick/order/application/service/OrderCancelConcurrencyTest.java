@@ -10,6 +10,8 @@ import com.msa.common.event.EventEnvelope;
 import com.msa.common.event.EventJson;
 import com.teamon5.livepick.order.domain.exception.OrderErrorCode;
 import com.teamon5.livepick.order.domain.model.Order;
+import com.teamon5.livepick.order.domain.model.OrderShop;
+import com.teamon5.livepick.order.domain.repository.OrderRepository;
 import com.teamon5.livepick.order.infrastructure.repository.OrderRepositoryImpl;
 import com.teamon5.livepick.ordercoupon.application.service.OrderCouponCommandServiceImpl;
 import com.teamon5.livepick.ordercoupon.application.service.OrderCouponQueryServiceImpl;
@@ -53,6 +55,9 @@ class OrderCancelConcurrencyTest extends MySqlIntegrationTest {
   private PaymentEventService paymentEventService;
 
   @Autowired
+  private OrderRepository orderRepository;
+
+  @Autowired
   private PlatformTransactionManager transactionManager;
 
   @Autowired
@@ -75,6 +80,52 @@ class OrderCancelConcurrencyTest extends MySqlIntegrationTest {
         .allSatisfy(result -> assertThat(result).isInstanceOf(BusinessException.class)
             .extracting("errorCode").isEqualTo(OrderErrorCode.CANCEL_ALREADY_REQUESTED));
     assertThat(countEvents(jdbcTemplate, order, "OrderCancelRequested")).isOne();
+  }
+
+  @Test
+  void 판매자_취소를_연타해도_한_번만_접수된다() throws Exception {
+    Order order = paidOrder();
+    OrderShop shop = order.getShops().get(0);
+    List<Callable<Object>> requests = new ArrayList<>();
+    for (int i = 0; i < REQUEST_COUNT; i++) {
+      requests.add(() -> cancelService.requestSellerCancel(shop.getShopUuid(),
+          shop.getOrderShopUuid(), "재고 소진"));
+    }
+
+    List<Throwable> results = ConcurrentRunner.run(requests);
+
+    assertThat(results).filteredOn(result -> result == null).hasSize(1);
+    assertThat(results).filteredOn(result -> result != null)
+        .hasSize(REQUEST_COUNT - 1)
+        .allSatisfy(result -> assertThat(result).isInstanceOf(BusinessException.class)
+            .extracting("errorCode").isEqualTo(OrderErrorCode.CANCEL_ALREADY_REQUESTED));
+    assertThat(countEvents(jdbcTemplate, order, "OrderCancelRequested")).isOne();
+  }
+
+  @RepeatedTest(5)
+  void 구매자와_판매자가_동시에_취소해도_한쪽만_접수된다() throws Exception {
+    Order order = paidOrder();
+    OrderShop shop = order.getShops().get(0);
+    List<Callable<Object>> requests = List.of(
+        () -> cancelService.requestCancel(order.getAccountUuid(), order.getOrderUuid(), null),
+        () -> cancelService.requestSellerCancel(shop.getShopUuid(), shop.getOrderShopUuid(),
+            "재고 소진"));
+
+    List<Throwable> results = ConcurrentRunner.run(requests);
+
+    assertThat(results).filteredOn(result -> result == null).hasSize(1);
+    assertThat(results).filteredOn(result -> result != null).singleElement()
+        .isInstanceOf(BusinessException.class)
+        .extracting("errorCode").isEqualTo(OrderErrorCode.CANCEL_ALREADY_REQUESTED);
+    assertThat(orderRow(jdbcTemplate, order))
+        .containsEntry("status", "CANCEL_REQUESTED")
+        .containsEntry("status_before_cancel", "PAID");
+    assertThat(countEvents(jdbcTemplate, order, "OrderCancelRequested")).isOne();
+  }
+
+  private Order paidOrder() {
+    return OrderCancelFixture.markPaid(orderRepository, transactionManager,
+        OrderCancelFixture.saveOrder(commandService, transactionManager));
   }
 
   // 결제 승인 쪽은 낙관적 락으로 실패하면 Consumer가 다시 처리하는 것처럼 한 번 더 처리한다.

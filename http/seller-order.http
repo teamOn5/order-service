@@ -34,3 +34,30 @@ X-Account-Id: {{accountId}}
 ### [상세] 404 - 다른 쇼핑몰의 주문이거나 결제 전 주문 (ORDER4040)
 GET {{host}}/api/v1/seller/shops/33333333-3333-4333-8333-333333333333/orders/{{orderShopId}}
 X-Account-Id: {{accountId}}
+
+### [취소] 쇼핑몰 주문 취소 요청 (CANCEL_REQUESTED, 환불 요청 금액 = 남은 결제액)
+POST {{host}}/api/v1/seller/shops/{{shopId}}/orders/{{orderShopId}}/cancel
+X-Account-Id: {{accountId}}
+Content-Type: application/json
+
+{
+  "reasonDetail": "재고 소진으로 발송이 어렵습니다."
+}
+
+### [취소] 409 - 이미 취소 요청 중 (ORDER4095) — 위 요청을 한 번 더
+POST {{host}}/api/v1/seller/shops/{{shopId}}/orders/{{orderShopId}}/cancel
+X-Account-Id: {{accountId}}
+Content-Type: application/json
+
+{
+  "reasonDetail": "재고 소진으로 발송이 어렵습니다."
+}
+
+### [취소] 400 - 취소 사유 없음
+POST {{host}}/api/v1/seller/shops/{{shopId}}/orders/{{orderShopId}}/cancel
+X-Account-Id: {{accountId}}
+Content-Type: application/json
+
+{
+  "reasonDetail": " "
+}
