@@ -15,7 +15,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-// 조회는 쇼핑몰 관리자 권한을 확인하지 않는다(convention 판매자 API 권한 확인). 로그인만 확인한다.
+// 쇼핑몰 관리자 권한은 SellerOrderQueryFacade가 트랜잭션 밖에서 먼저 확인한다.
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)

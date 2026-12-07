@@ -100,6 +100,7 @@
 | SH-2 | **P0** | (PR-5) 배송비 정책을 shop이 가진다면 쇼핑몰별 배송비 정책 추가 | product 담당과 결정 |
 | SH-3 | P1 | **`shop_coupon`, `shop_coupon_issue` 처리 팀 합의** — 판매자 쿠폰이 coupon-service로 일원화되므로 주문에서 쓰지 않음 | ⚠️ 기존 `SellerShopCouponController` 등 코드 영향 |
 | SH-4 | P2 | 내부 API 경로 `/api/v1/internal/**` → `/internal/**` | T5 |
+| SH-5 | **P1** | 쇼핑몰 관리자 권한 조회 내부 API: `GET /api/v1/internal/shops/{shopUuid}/admins/{accountUuid}/permissions` → `{ "shopRole": "OWNER" }`, 관리자가 아니면 403 또는 404 | 판매자 주문 조회·취소·배송 처리 권한 확인 (order #88). live-service #59와 같은 계약 |
 
 **[회신]** SH-3 진행 방향 (coupon-service로 이관 / 폐기 / 주문 외 용도로 유지)
 
