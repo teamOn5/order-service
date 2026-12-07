@@ -3,20 +3,30 @@ package com.teamon5.livepick.payment.presentation.controller;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.msa.common.core.error.BusinessException;
 import com.msa.common.core.error.CommonErrorCode;
 import com.msa.common.web.exception.GlobalExceptionHandler;
+import com.teamon5.livepick.payment.application.dto.PaymentConfirmResult;
+import com.teamon5.livepick.payment.application.facade.PaymentConfirmFacade;
 import com.teamon5.livepick.payment.application.service.PaymentQueryService;
+import com.teamon5.livepick.payment.domain.enums.PaymentStatus;
 import com.teamon5.livepick.payment.domain.exception.PaymentErrorCode;
 import com.teamon5.livepick.payment.domain.model.Payment;
 import java.time.LocalDateTime;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 class PaymentControllerTest {
@@ -26,7 +36,9 @@ class PaymentControllerTest {
   private static final LocalDateTime ORDERED_AT = LocalDateTime.of(2026, 12, 7, 10, 0);
 
   private final PaymentQueryService service = mock(PaymentQueryService.class);
-  private final MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new PaymentController(service))
+  private final PaymentConfirmFacade facade = mock(PaymentConfirmFacade.class);
+  private final MockMvc mockMvc = MockMvcBuilders
+      .standaloneSetup(new PaymentController(service, facade))
       .setControllerAdvice(new GlobalExceptionHandler())
       .build();
 
@@ -88,5 +100,87 @@ class PaymentControllerTest {
     mockMvc.perform(get("/api/v1/payments/orders/{orderId}", "not-a-uuid")
             .header("X-Account-Id", ACCOUNT))
         .andExpect(status().isBadRequest());
+  }
+
+  @Test
+  void 승인되면_200으로_결제수단과_영수증을_응답하고_요청값을_넘긴다() throws Exception {
+    Payment payment = payment(PaymentStatus.APPROVED);
+    when(facade.confirm(ACCOUNT, payment.getPaymentUuid(), "tgen_1", 58_000L))
+        .thenReturn(PaymentConfirmResult.approved(payment));
+
+    confirm(payment.getPaymentUuid(), "{\"paymentKey\":\"tgen_1\",\"amount\":58000}")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.code").value("COMMON2000"))
+        .andExpect(jsonPath("$.data.paymentId").value(payment.getPaymentUuid().toString()))
+        .andExpect(jsonPath("$.data.status").value("APPROVED"))
+        .andExpect(jsonPath("$.data.amount").value(58_000))
+        .andExpect(jsonPath("$.data.method").value("카드"))
+        .andExpect(jsonPath("$.data.approvedAt").value("2026-12-07T10:05:00"))
+        .andExpect(jsonPath("$.data.receiptUrl").value("https://receipt/1"));
+  }
+
+  @Test
+  void 결과를_모르면_202와_확인_중_코드로_응답한다() throws Exception {
+    Payment payment = payment(PaymentStatus.PROCESSING);
+    when(facade.confirm(any(), any(), anyString(), anyLong()))
+        .thenReturn(PaymentConfirmResult.pending(payment));
+
+    confirm(payment.getPaymentUuid(), "{\"paymentKey\":\"tgen_1\",\"amount\":58000}")
+        .andExpect(status().isAccepted())
+        .andExpect(jsonPath("$.status").value(202))
+        .andExpect(jsonPath("$.code").value("COMMON2020"))
+        .andExpect(jsonPath("$.data.status").value("PROCESSING"))
+        .andExpect(jsonPath("$.data.approvedAt").doesNotExist());
+  }
+
+  @Test
+  void PG가_거절하면_402와_errors에_PG_오류_코드를_담는다() throws Exception {
+    Payment payment = payment(PaymentStatus.FAILED);
+    when(facade.confirm(any(), any(), anyString(), anyLong())).thenReturn(
+        PaymentConfirmResult.rejected(payment, "REJECT_CARD_COMPANY", "결제 승인이 거절되었습니다."));
+
+    confirm(payment.getPaymentUuid(), "{\"paymentKey\":\"tgen_1\",\"amount\":58000}")
+        .andExpect(status().isPaymentRequired())
+        .andExpect(jsonPath("$.code").value("PAYMENT4020"))
+        .andExpect(jsonPath("$.errors[0].field").value("failCode"))
+        .andExpect(jsonPath("$.errors[0].value").value("REJECT_CARD_COMPANY"))
+        .andExpect(jsonPath("$.errors[0].reason").value("결제 승인이 거절되었습니다."));
+  }
+
+  @Test
+  void 처리_중인_결제는_409로_응답한다() throws Exception {
+    when(facade.confirm(any(), any(), anyString(), anyLong()))
+        .thenThrow(new BusinessException(PaymentErrorCode.PAYMENT_IN_PROGRESS));
+
+    confirm(UUID.randomUUID(), "{\"paymentKey\":\"tgen_1\",\"amount\":58000}")
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("PAYMENT4091"));
+  }
+
+  @Test
+  void paymentKey나_금액이_없거나_paymentKey가_200자를_넘으면_400으로_거절한다() throws Exception {
+    confirm(UUID.randomUUID(), "{\"amount\":58000}").andExpect(status().isBadRequest());
+    confirm(UUID.randomUUID(), "{\"paymentKey\":\"tgen_1\"}")
+        .andExpect(status().isBadRequest());
+    confirm(UUID.randomUUID(), "{\"paymentKey\":\"" + "k".repeat(201) + "\",\"amount\":1}")
+        .andExpect(status().isBadRequest());
+
+    verifyNoInteractions(facade);
+  }
+
+  private ResultActions confirm(UUID paymentId, String body) throws Exception {
+    return mockMvc.perform(post("/api/v1/payments/{paymentId}/confirm", paymentId)
+        .header("X-Account-Id", ACCOUNT)
+        .contentType(MediaType.APPLICATION_JSON)
+        .content(body));
+  }
+
+  private static Payment payment(PaymentStatus status) {
+    boolean approved = status == PaymentStatus.APPROVED;
+    return Payment.restore(1L, UUID.randomUUID(), ORDER, ACCOUNT, "울 니트 외 1건", 58_000L,
+        ORDERED_AT.plusMinutes(15), status, "tgen_1", 0L, approved ? "카드" : null,
+        approved ? "https://receipt/1" : null,
+        status == PaymentStatus.FAILED ? "REJECT_CARD_COMPANY" : null, null,
+        approved ? ORDERED_AT.plusMinutes(5) : null, null, 0L);
   }
 }
