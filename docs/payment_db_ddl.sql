@@ -49,7 +49,7 @@ CREATE TABLE payment_transactions (
     transaction_type      VARCHAR(20)  NOT NULL COMMENT 'APPROVE | CANCEL',
     requested_amount      BIGINT       NOT NULL,
     status                VARCHAR(20)  NOT NULL COMMENT 'PROCESSING | UNKNOWN | SUCCEEDED | FAILED',
-    idempotency_key       VARCHAR(300) NOT NULL COMMENT '토스 Idempotency-Key 헤더 값 (= transaction_uuid)',
+    idempotency_key       VARCHAR(300) NOT NULL COMMENT '토스 Idempotency-Key 헤더 값 (승인 = transaction_uuid, 취소 = cancel_request_uuid)',
     pg_transaction_key    VARCHAR(64)  NULL     COMMENT '토스 transactionKey',
     cancel_request_uuid   CHAR(36)     NULL     COMMENT 'CANCEL 거래의 원 취소 요청 (OrderCancelRequested.cancelRequestUuid)',
     order_item_uuids      JSON         NULL     COMMENT 'CANCEL 거래의 취소 대상. 결과 이벤트에 그대로 돌려준다',

@@ -60,12 +60,13 @@ public class PaymentTransaction {
         PaymentTransactionType.APPROVE, amount, transactionUuid.toString(), null, null, null));
   }
 
+  // 환불 뒤 트랜잭션이 롤백돼 같은 취소 요청을 다시 처리해도 PG가 같은 환불로 알아보도록
+  // 거래 UUID 대신 취소 요청 UUID를 멱등 키로 쓴다.
   public static PaymentTransaction cancel(Long paymentId, Long approveTransactionId, long amount,
       UUID cancelRequestUuid, List<UUID> orderItemUuids, String cancelReason) {
-    UUID transactionUuid = UUID.randomUUID();
-    return started(new PaymentTransaction(transactionUuid, paymentId,
+    return started(new PaymentTransaction(UUID.randomUUID(), paymentId,
         Objects.requireNonNull(approveTransactionId), PaymentTransactionType.CANCEL, amount,
-        transactionUuid.toString(), Objects.requireNonNull(cancelRequestUuid),
+        Objects.requireNonNull(cancelRequestUuid).toString(), cancelRequestUuid,
         Objects.requireNonNull(orderItemUuids), cancelReason));
   }
 
