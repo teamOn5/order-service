@@ -158,6 +158,7 @@ failUrl로 받은 값을 알린다.
 | 상수 | 코드 | HTTP | 메시지 |
 |---|---|---|---|
 | `PAYMENT_AMOUNT_MISMATCH` | `PAYMENT4000` | 400 | 결제 금액이 주문 금액과 다릅니다. |
+| `INVALID_PAYMENT_INFO` | `PAYMENT4001` | 400 | 결제 금액은 1원 이상이어야 하고, 주문명은 1~100자, 결제 키는 1~200자, 실패 코드는 1~100자여야 합니다. (도메인 생성·전이 값 검증, #107) |
 | `PAYMENT_REJECTED` | `PAYMENT4020` | 402 | 결제가 승인되지 않았습니다. |
 | `PAYMENT_NOT_FOUND` | `PAYMENT4040` | 404 | 결제를 찾을 수 없습니다. |
 | `PAYMENT_NOT_READY` | `PAYMENT4090` | 409 | 결제를 준비하고 있습니다. 잠시 후 다시 시도해 주세요. |
