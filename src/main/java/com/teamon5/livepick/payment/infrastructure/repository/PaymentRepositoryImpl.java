@@ -1,12 +1,16 @@
 package com.teamon5.livepick.payment.infrastructure.repository;
 
+import com.teamon5.livepick.payment.domain.enums.PaymentStatus;
 import com.teamon5.livepick.payment.domain.model.Payment;
 import com.teamon5.livepick.payment.domain.repository.PaymentRepository;
 import com.teamon5.livepick.payment.infrastructure.mysql.mapper.PaymentEntityMapper;
 import com.teamon5.livepick.payment.infrastructure.mysql.repository.PaymentJpaRepository;
+import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Repository;
 
 @Repository
@@ -31,5 +35,11 @@ public class PaymentRepositoryImpl implements PaymentRepository {
   @Override
   public Optional<Payment> findByOrderUuid(UUID orderUuid) {
     return paymentJpaRepository.findByOrderUuid(orderUuid).map(PaymentEntityMapper::toDomain);
+  }
+
+  @Override
+  public List<UUID> findExpiredReadyPaymentUuids(LocalDateTime now, int limit) {
+    return paymentJpaRepository.findPaymentUuidsExpiredAt(PaymentStatus.READY, now,
+        PageRequest.of(0, limit));
   }
 }
