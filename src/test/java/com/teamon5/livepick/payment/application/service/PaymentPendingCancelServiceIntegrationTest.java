@@ -151,7 +151,7 @@ class PaymentPendingCancelServiceIntegrationTest extends MySqlIntegrationTest {
 
   private void approve(Payment payment) {
     PaymentTransaction approve = transactionRepository.save(
-        PaymentTransaction.approve(payment.getId(), AMOUNT));
+        PaymentTransaction.approve(payment.getId(), AMOUNT, LocalDateTime.now()));
     approve.succeed("approve-txkey", NOW);
     transactionRepository.save(approve);
     Payment current = paymentRepository.findById(payment.getId()).orElseThrow();

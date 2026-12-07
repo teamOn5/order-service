@@ -58,6 +58,8 @@ CREATE TABLE payment_transactions (
     fail_code             VARCHAR(100) NULL,
     fail_message          VARCHAR(510) NULL,
     succeeded_at          DATETIME(6)  NULL,
+    reconcile_count       INT          NOT NULL DEFAULT 0 COMMENT '보정에서 토스 조회로 결과를 확인한 횟수 (최대 10)',
+    next_reconcile_at     DATETIME(6)  NULL     COMMENT '다음 보정 확인 시각. NULL이면 바로 대상',
     created_at            DATETIME(6)  NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     updated_at            DATETIME(6)  NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
     PRIMARY KEY (id),

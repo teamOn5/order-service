@@ -4,6 +4,7 @@ import com.msa.common.core.error.BusinessException;
 import com.teamon5.livepick.payment.domain.enums.PaymentTransactionStatus;
 import com.teamon5.livepick.payment.domain.enums.PaymentTransactionType;
 import com.teamon5.livepick.payment.domain.exception.PaymentErrorCode;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
@@ -17,6 +18,12 @@ public class PaymentTransaction {
   private static final int MAX_FAIL_CODE_LENGTH = 100;
   private static final int MAX_FAIL_MESSAGE_LENGTH = 510;
   private static final int MAX_CANCEL_REASON_LENGTH = 255;
+  // 결과 확인 간격은 1분부터 두 배씩 늘려 최대 1시간으로 두고, 10번(약 5시간)까지 확인한다.
+  public static final int MAX_RECONCILE_COUNT = 10;
+  private static final Duration FIRST_RECONCILE_DELAY = Duration.ofMinutes(1);
+  private static final Duration MAX_RECONCILE_DELAY = Duration.ofHours(1);
+  // 승인 결과 저장에 실패해 PROCESSING으로 남은 거래는 응답 대기(최대 30초)보다 충분히 지난 뒤 보정한다.
+  public static final Duration PROCESSING_RECONCILE_DELAY = Duration.ofMinutes(5);
 
   private Long id;
   private final UUID transactionUuid;
@@ -34,6 +41,8 @@ public class PaymentTransaction {
   private String failCode;
   private String failMessage;
   private LocalDateTime succeededAt;
+  private int reconcileCount;
+  private LocalDateTime nextReconcileAt;
 
   private PaymentTransaction(UUID transactionUuid, Long paymentId, Long parentTransactionId,
       PaymentTransactionType type, long requestedAmount, String idempotencyKey,
@@ -54,10 +63,13 @@ public class PaymentTransaction {
   }
 
   // 같은 거래를 다시 보내도 PG가 한 번만 처리하도록 거래 UUID를 멱등 키로 쓴다.
-  public static PaymentTransaction approve(Long paymentId, long amount) {
+  public static PaymentTransaction approve(Long paymentId, long amount, LocalDateTime now) {
     UUID transactionUuid = UUID.randomUUID();
-    return started(new PaymentTransaction(transactionUuid, paymentId, null,
-        PaymentTransactionType.APPROVE, amount, transactionUuid.toString(), null, null, null));
+    PaymentTransaction transaction = started(new PaymentTransaction(transactionUuid, paymentId,
+        null, PaymentTransactionType.APPROVE, amount, transactionUuid.toString(), null, null,
+        null));
+    transaction.nextReconcileAt = now.plus(PROCESSING_RECONCILE_DELAY);
+    return transaction;
   }
 
   // 환불 뒤 트랜잭션이 롤백돼 같은 취소 요청을 다시 처리해도 PG가 같은 환불로 알아보도록
@@ -74,7 +86,8 @@ public class PaymentTransaction {
       Long parentTransactionId, PaymentTransactionType type, long requestedAmount,
       String idempotencyKey, UUID cancelRequestUuid, List<UUID> orderItemUuids,
       String cancelReason, PaymentTransactionStatus status, String pgTransactionKey,
-      Integer httpStatus, String failCode, String failMessage, LocalDateTime succeededAt) {
+      Integer httpStatus, String failCode, String failMessage, LocalDateTime succeededAt,
+      int reconcileCount, LocalDateTime nextReconcileAt) {
     PaymentTransaction transaction = new PaymentTransaction(transactionUuid, paymentId,
         parentTransactionId, type, requestedAmount, idempotencyKey, cancelRequestUuid,
         orderItemUuids, cancelReason);
@@ -85,6 +98,8 @@ public class PaymentTransaction {
     transaction.failCode = failCode;
     transaction.failMessage = failMessage;
     transaction.succeededAt = succeededAt;
+    transaction.reconcileCount = reconcileCount;
+    transaction.nextReconcileAt = nextReconcileAt;
     return transaction;
   }
 
@@ -107,13 +122,28 @@ public class PaymentTransaction {
   }
 
   // 결과를 모르는 거래는 보정 대상으로 남긴다. 실패로 확정하지 않으므로 실패 코드는 남기지 않는다.
+  // 보정에서 다시 확인해도 모르면 UNKNOWN을 유지하고 마지막 내용만 바꾼다.
   public void markUnknown(Integer httpStatus, String detail) {
-    if (status != PaymentTransactionStatus.PROCESSING) {
-      throw new BusinessException(PaymentErrorCode.INVALID_PAYMENT_STATUS);
-    }
+    verifyNotFinished();
     this.status = PaymentTransactionStatus.UNKNOWN;
     this.httpStatus = httpStatus;
     this.failMessage = truncate(detail);
+  }
+
+  // 확인을 시도할 때마다 횟수를 올리고 다음 확인 시각을 뒤로 미룬다.
+  public void recordReconcileAttempt(LocalDateTime now) {
+    verifyNotFinished();
+    reconcileCount++;
+    nextReconcileAt = now.plus(reconcileDelay(reconcileCount));
+  }
+
+  public boolean isReconcileExhausted() {
+    return reconcileCount >= MAX_RECONCILE_COUNT;
+  }
+
+  private static Duration reconcileDelay(int attempt) {
+    Duration delay = FIRST_RECONCILE_DELAY.multipliedBy(1L << Math.min(attempt - 1, 6));
+    return delay.compareTo(MAX_RECONCILE_DELAY) > 0 ? MAX_RECONCILE_DELAY : delay;
   }
 
   private static PaymentTransaction started(PaymentTransaction transaction) {

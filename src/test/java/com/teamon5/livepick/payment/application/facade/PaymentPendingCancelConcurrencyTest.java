@@ -158,7 +158,7 @@ class PaymentPendingCancelConcurrencyTest extends MySqlIntegrationTest {
   private void approve(Payment payment) {
     LocalDateTime now = LocalDateTime.now();
     PaymentTransaction approve = transactionRepository.save(
-        PaymentTransaction.approve(payment.getId(), AMOUNT));
+        PaymentTransaction.approve(payment.getId(), AMOUNT, LocalDateTime.now()));
     approve.succeed("approve-txkey", now);
     transactionRepository.save(approve);
     payment.approve("카드", "https://receipt", now);

@@ -15,7 +15,8 @@ public final class PaymentTransactionEntityMapper {
         transaction.getIdempotencyKey(), transaction.getPgTransactionKey(),
         transaction.getCancelRequestUuid(), transaction.getOrderItemUuids(),
         transaction.getCancelReason(), transaction.getHttpStatus(), transaction.getFailCode(),
-        transaction.getFailMessage(), transaction.getSucceededAt());
+        transaction.getFailMessage(), transaction.getSucceededAt(),
+        transaction.getReconcileCount(), transaction.getNextReconcileAt());
   }
 
   public static PaymentTransaction toDomain(PaymentTransactionEntity entity) {
@@ -24,6 +25,7 @@ public final class PaymentTransactionEntityMapper {
         entity.getRequestedAmount(), entity.getIdempotencyKey(), entity.getCancelRequestUuid(),
         entity.getOrderItemUuids(), entity.getCancelReason(), entity.getStatus(),
         entity.getPgTransactionKey(), entity.getHttpStatus(), entity.getFailCode(),
-        entity.getFailMessage(), entity.getSucceededAt());
+        entity.getFailMessage(), entity.getSucceededAt(), entity.getReconcileCount(),
+        entity.getNextReconcileAt());
   }
 }

@@ -6,9 +6,12 @@ import com.teamon5.livepick.payment.domain.model.PaymentTransaction;
 import com.teamon5.livepick.payment.domain.repository.PaymentTransactionRepository;
 import com.teamon5.livepick.payment.infrastructure.mysql.mapper.PaymentTransactionEntityMapper;
 import com.teamon5.livepick.payment.infrastructure.mysql.repository.PaymentTransactionJpaRepository;
+import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Repository;
 
 @Repository
@@ -41,5 +44,13 @@ public class PaymentTransactionRepositoryImpl implements PaymentTransactionRepos
     return paymentTransactionJpaRepository.findFirstByPaymentIdAndTypeAndStatus(paymentId,
             PaymentTransactionType.APPROVE, PaymentTransactionStatus.SUCCEEDED)
         .map(PaymentTransactionEntityMapper::toDomain);
+  }
+
+  @Override
+  public List<UUID> findReconcileTargetUuids(LocalDateTime now, int limit) {
+    return paymentTransactionJpaRepository.findReconcileTargets(
+        PaymentTransaction.MAX_RECONCILE_COUNT, now,
+        List.of(PaymentTransactionStatus.UNKNOWN, PaymentTransactionStatus.PROCESSING),
+        PageRequest.of(0, limit));
   }
 }

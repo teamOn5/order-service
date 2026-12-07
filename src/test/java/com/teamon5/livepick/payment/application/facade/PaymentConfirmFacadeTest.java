@@ -50,7 +50,8 @@ class PaymentConfirmFacadeTest {
 
   private final Payment payment = Payment.create(UUID.randomUUID(), ACCOUNT, "머그", AMOUNT,
       LocalDateTime.now());
-  private final PaymentTransaction transaction = PaymentTransaction.approve(1L, AMOUNT);
+  private final PaymentTransaction transaction = PaymentTransaction.approve(1L, AMOUNT,
+      LocalDateTime.now());
 
   @Test
   void 승인_거래_UUID를_멱등키로_PG를_부르고_결과를_반영한다() {
