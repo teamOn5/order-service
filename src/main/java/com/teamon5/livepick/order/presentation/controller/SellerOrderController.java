@@ -4,10 +4,13 @@ import com.msa.common.core.page.PageResult;
 import com.msa.common.web.response.ApiResponse;
 import com.msa.common.web.response.ApiResponses;
 import com.teamon5.livepick.order.application.facade.SellerOrderCancelFacade;
+import com.teamon5.livepick.order.application.facade.SellerOrderDeliveryFacade;
 import com.teamon5.livepick.order.application.facade.SellerOrderQueryFacade;
 import com.teamon5.livepick.order.presentation.controller.docs.SellerOrderControllerDocs;
 import com.teamon5.livepick.order.presentation.dto.SellerOrderCancelRequest;
 import com.teamon5.livepick.order.presentation.dto.SellerOrderCancelResponse;
+import com.teamon5.livepick.order.presentation.dto.SellerOrderDeliveryRequest;
+import com.teamon5.livepick.order.presentation.dto.SellerOrderDeliveryResponse;
 import com.teamon5.livepick.order.presentation.dto.SellerOrderDetailResponse;
 import com.teamon5.livepick.order.presentation.dto.SellerOrderSearchRequest;
 import com.teamon5.livepick.order.presentation.dto.SellerOrderSummaryResponse;
@@ -17,6 +20,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -31,6 +35,7 @@ public class SellerOrderController implements SellerOrderControllerDocs {
 
   private final SellerOrderQueryFacade sellerOrderQueryFacade;
   private final SellerOrderCancelFacade sellerOrderCancelFacade;
+  private final SellerOrderDeliveryFacade sellerOrderDeliveryFacade;
 
   @Override
   @GetMapping
@@ -65,5 +70,17 @@ public class SellerOrderController implements SellerOrderControllerDocs {
     return ApiResponses.ok(SellerOrderCancelResponse.from(orderShopId,
         sellerOrderCancelFacade.requestCancel(accountId, shopId, orderShopId,
             request.reasonDetail())));
+  }
+
+  @Override
+  @PatchMapping("/{orderShopId}/delivery")
+  public ResponseEntity<ApiResponse<SellerOrderDeliveryResponse>> updateDelivery(
+      @RequestHeader(value = "X-Account-Id", required = false) UUID accountId,
+      @PathVariable UUID shopId,
+      @PathVariable UUID orderShopId,
+      @Valid @RequestBody SellerOrderDeliveryRequest request) {
+    return ApiResponses.ok(SellerOrderDeliveryResponse.from(
+        sellerOrderDeliveryFacade.updateDelivery(accountId, shopId, orderShopId,
+            request.deliveryStatus(), request.courierCompany(), request.trackingNumber())));
   }
 }

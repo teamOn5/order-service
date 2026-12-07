@@ -13,6 +13,7 @@ import com.msa.common.core.error.CommonErrorCode;
 import com.msa.common.web.exception.GlobalExceptionHandler;
 import com.teamon5.livepick.order.application.dto.OrderCancelResult;
 import com.teamon5.livepick.order.application.facade.SellerOrderCancelFacade;
+import com.teamon5.livepick.order.application.facade.SellerOrderDeliveryFacade;
 import com.teamon5.livepick.order.application.facade.SellerOrderQueryFacade;
 import com.teamon5.livepick.order.application.service.OrderCancelService;
 import com.teamon5.livepick.order.application.service.ShopPermissionService;
@@ -47,7 +48,8 @@ class SellerOrderControllerCancelTest {
   private final OrderCancelService cancelService = mock(OrderCancelService.class);
   private final MockMvc mockMvc = MockMvcBuilders
       .standaloneSetup(new SellerOrderController(mock(SellerOrderQueryFacade.class),
-          new SellerOrderCancelFacade(permissionService, cancelService)))
+          new SellerOrderCancelFacade(permissionService, cancelService),
+          mock(SellerOrderDeliveryFacade.class)))
       .setControllerAdvice(new GlobalExceptionHandler())
       .build();
 
