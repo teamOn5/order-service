@@ -17,7 +17,7 @@ import org.springframework.web.client.RestClientResponseException;
 
 @Slf4j
 @Component
-@Profile("!local")
+@Profile("!local | toss")
 public class TossPaymentsClient implements PaymentGatewayClient {
 
   private static final String IDEMPOTENCY_KEY = "Idempotency-Key";
