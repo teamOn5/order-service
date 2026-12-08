@@ -57,7 +57,7 @@
 | P-13 | 5. 취소 | feat : 부분 환불 (정책 확정 후) | P-11 | D-5 | 보류 (4-1 부분 취소 정책) | - |
 | P-14 | 6. 보정 | feat : PG UNKNOWN 보정 스케줄러 | P-07·11 | D-4 | 완료 | #148 |
 | P-15 | 7. 연동·운영 | refactor : common-event 결제 이벤트로 전환 | P-03 | CM-2·3 배포 | 선행 필요 | - |
-| P-16 | 7. 연동·운영 | chore : Gateway 결제 API 라우팅 | P-05 | gateway 담당 (GW-1) | 진행 | teamOn5/gateway-server#15 |
+| P-16 | 7. 연동·운영 | chore : Gateway 결제 API 라우팅 | P-05 | gateway 담당 (GW-1) | 완료 | teamOn5/gateway-server#15 |
 
 권장 착수 순서: 1단계(P-01·02) → 2단계 이벤트(P-03·04) → 3단계 결제(P-05·06 → P-07·08 → P-09) → 4단계 만료(P-10) → 5단계 취소(P-11·12) → 6단계 보정(P-14). P-06은 P-01 뒤 언제든 진행할 수 있다.
 
