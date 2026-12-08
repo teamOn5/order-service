@@ -216,6 +216,7 @@ failUrl로 받은 값을 알린다.
 |---|---|
 | base URL | `payment.toss.base-url` (`https://api.tosspayments.com`) |
 | 인증 | `Authorization: Basic base64({TOSS_PAYMENTS_SECRET_KEY}:)`. 키가 없으면 기동하지 않는다 (`local` 제외) |
+| 로컬 | `local` 프로필은 대체 구현(`LocalPaymentGatewayClient`)을 쓴다. `local,toss`로 띄우면 결제만 실제 토스 테스트 API를 부르고, 이때는 테스트 시크릿 키가 필요하다 |
 | 멱등키 | 승인은 `Idempotency-Key` = 거래 UUID, 취소는 `cancelRequestUuid`. 토스는 15일 동안 같은 키의 첫 응답을 돌려준다. 취소는 한 트랜잭션 안에서 토스를 호출하므로, 롤백 뒤 재처리해도 같은 환불로 알아보게 취소 요청 키를 쓴다 |
 | 타임아웃 | 연결 3초, 응답 30초 |
 | `local` 프로필 | 대체 구현. paymentKey가 `fail_`로 시작하면 거절, `unknown_`이면 `UNKNOWN`(조회하면 `DONE`), 그 밖은 성공 |

@@ -12,7 +12,7 @@ import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 
 @Configuration
-@Profile("!local")
+@Profile("!local | toss")
 public class TossPaymentsConfig {
 
   public static final String REST_CLIENT = "tossPaymentsRestClient";

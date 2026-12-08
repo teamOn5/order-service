@@ -17,8 +17,9 @@ import org.springframework.stereotype.Component;
 // - fail_    : 카드사 거절
 // - unknown_ : 응답을 못 받았지만 토스에서는 승인된 것으로 남김(조회하면 DONE, P-14 보정 확인용)
 // - 그 밖    : 승인 성공
+// local,toss로 띄우면 이 구현 대신 실제 토스 테스트 API(TossPaymentsClient)를 쓴다.
 @Component
-@Profile("local")
+@Profile("local & !toss")
 public class LocalPaymentGatewayClient implements PaymentGatewayClient {
 
   static final String FAIL_PREFIX = "fail_";
