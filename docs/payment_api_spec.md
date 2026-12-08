@@ -11,7 +11,7 @@
 | 인증 | Gateway가 넣는 `X-Account-Id`(계정 UUID). 없으면 `401 COMMON4010`. 다른 사람의 결제는 `404 PAYMENT4040`으로 숨긴다 |
 | 응답 | `ApiResponses`로 만든 `ResponseEntity<ApiResponse<T>>` |
 | 식별자 | `paymentId` = `payments.payment_uuid` = 토스 `orderId`. `orderId` = 주문 UUID |
-| 금액·시각 | `long`(원), ISO-8601 UTC |
+| 금액·시각 | 금액은 `long`(원). 시각은 시간대 없는 ISO-8601(`LocalDateTime`, 예: `2026-12-07T14:15:00`)로 서버 기본 시간대 기준이다. 이벤트 payload 시각만 UTC(`Instant`)다 |
 | PG | 토스페이먼츠 결제위젯 v2. 서버는 결제위젯 시크릿 키(`TOSS_PAYMENTS_SECRET_KEY` 환경변수)로 승인·취소·조회를 호출한다 |
 
 ### 결제 상태
