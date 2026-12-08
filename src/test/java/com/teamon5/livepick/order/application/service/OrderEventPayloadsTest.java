@@ -152,8 +152,8 @@ class OrderEventPayloadsTest {
     OrderShop shop = OrderShop.restore(20L, UUID.randomUUID(), SHOP_UUID, "쇼핑몰", null, 0L,
         null, null, DeliveryStatus.BEFORE_PAYMENT, List.of(item));
     return Order.restore(10L, UUID.randomUUID(), "ORD1", UUID.randomUUID(), "idem",
-        OrderSource.DIRECT, status, null, null, 0L, null, RECEIVER, List.of(shop), NOW, paidAt,
-        canceledAt, 0L);
+        OrderSource.DIRECT, status, null, null, null, 0L, null, RECEIVER, List.of(shop), NOW,
+        paidAt, canceledAt, 0L);
   }
 
   private static OrderCouponInfo couponInfo(Long orderShopId, long discountAmount) {

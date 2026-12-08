@@ -144,7 +144,7 @@ class OrderControllerTest {
     OrderShop shop = OrderShop.restore(20L, UUID.randomUUID(), UUID.randomUUID(), "쇼핑몰", null,
         0L, null, null, DeliveryStatus.BEFORE_PAYMENT, List.of(item));
     return Order.restore(10L, UUID.randomUUID(), "ORD1", ACCOUNT, "idem", OrderSource.DIRECT,
-        OrderStatus.CREATED, null, null, 0L, null,
+        OrderStatus.CREATED, null, null, null, 0L, null,
         new Receiver("홍길동", "010", "06236", "서울", null, null, null), List.of(shop), NOW,
         null, null, 0L);
   }

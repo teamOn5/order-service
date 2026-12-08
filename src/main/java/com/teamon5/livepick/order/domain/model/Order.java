@@ -1,6 +1,7 @@
 package com.teamon5.livepick.order.domain.model;
 
 import com.msa.common.core.error.BusinessException;
+import com.teamon5.livepick.order.domain.enums.CancelReason;
 import com.teamon5.livepick.order.domain.enums.DeliveryStatus;
 import com.teamon5.livepick.order.domain.enums.OrderItemStatus;
 import com.teamon5.livepick.order.domain.enums.OrderSource;
@@ -29,6 +30,7 @@ public class Order {
   private OrderStatus status;
   private OrderStatus statusBeforeCancel;
   private UUID cancelRequestUuid;
+  private CancelReason cancelReason;
   private final long totalRegularAmount;
   private final long totalProductAmount;
   private final long totalDiscountAmount;
@@ -88,15 +90,16 @@ public class Order {
 
   public static Order restore(Long id, UUID orderUuid, String orderNumber, UUID accountUuid,
       String idempotencyKey, OrderSource orderSource, OrderStatus status,
-      OrderStatus statusBeforeCancel, UUID cancelRequestUuid, long totalRefundedAmount,
-      String ordererName, Receiver receiver, List<OrderShop> shops, LocalDateTime orderedAt,
-      LocalDateTime paidAt, LocalDateTime canceledAt, Long version) {
+      OrderStatus statusBeforeCancel, UUID cancelRequestUuid, CancelReason cancelReason,
+      long totalRefundedAmount, String ordererName, Receiver receiver, List<OrderShop> shops,
+      LocalDateTime orderedAt, LocalDateTime paidAt, LocalDateTime canceledAt, Long version) {
     Order order = new Order(orderUuid, orderNumber, accountUuid, idempotencyKey, orderSource,
         ordererName, receiver, shops, orderedAt);
     order.id = id;
     order.status = Objects.requireNonNull(status);
     order.statusBeforeCancel = statusBeforeCancel;
     order.cancelRequestUuid = cancelRequestUuid;
+    order.cancelReason = cancelReason;
     order.totalRefundedAmount = totalRefundedAmount;
     order.paidAt = paidAt;
     order.canceledAt = canceledAt;
@@ -118,7 +121,7 @@ public class Order {
     this.paidAt = Objects.requireNonNull(now);
   }
 
-  public void requestCancel(UUID cancelRequestUuid) {
+  public void requestCancel(UUID cancelRequestUuid, CancelReason cancelReason) {
     if (status == OrderStatus.CANCEL_REQUESTED) {
       throw new BusinessException(OrderErrorCode.CANCEL_ALREADY_REQUESTED);
     }
@@ -130,6 +133,7 @@ public class Order {
     }
     this.statusBeforeCancel = status;
     this.cancelRequestUuid = Objects.requireNonNull(cancelRequestUuid);
+    this.cancelReason = Objects.requireNonNull(cancelReason);
     this.status = OrderStatus.CANCEL_REQUESTED;
     shops.forEach(shop -> shop.changeItemStatus(OrderItemStatus.CANCEL_REQUESTED));
   }
@@ -156,8 +160,13 @@ public class Order {
     cancel(now);
   }
 
-  public void confirmCancel(UUID cancelRequestUuid, LocalDateTime now) {
+  // 환불액은 payment가 실제로 돌려준 금액이다. 결제 전 취소면 0이다.
+  public void confirmCancel(UUID cancelRequestUuid, long refundedAmount, LocalDateTime now) {
     verifyCancelRequest(cancelRequestUuid);
+    if (refundedAmount < 0 || refundedAmount > remainingPaidAmount()) {
+      throw new BusinessException(OrderErrorCode.INVALID_ORDER_AMOUNT);
+    }
+    this.totalRefundedAmount += refundedAmount;
     cancel(now);
   }
 
@@ -203,6 +212,7 @@ public class Order {
   private void clearCancelRequest() {
     this.statusBeforeCancel = null;
     this.cancelRequestUuid = null;
+    this.cancelReason = null;
   }
 
   // 주문 생성은 외부 조회·예약 전에 키부터 확인하므로 공개한다.

@@ -27,7 +27,7 @@ public final class OrderEntityMapper {
     return new OrderEntity(order.getId(), order.getOrderUuid(), order.getOrderNumber(),
         order.getAccountUuid(), order.getIdempotencyKey(), order.getOrderSource(),
         order.getStatus(), order.getStatusBeforeCancel(), order.getCancelRequestUuid(),
-        order.getTotalRegularAmount(), order.getTotalProductAmount(),
+        order.getCancelReason(), order.getTotalRegularAmount(), order.getTotalProductAmount(),
         order.getTotalDiscountAmount(), order.getTotalDeliveryFee(),
         order.getFinalPaymentAmount(), order.getTotalRefundedAmount(), order.getOrdererName(),
         receiver.name(), receiver.phone(), receiver.zipCode(), receiver.address(),
@@ -63,7 +63,8 @@ public final class OrderEntityMapper {
     return Order.restore(entity.getId(), entity.getOrderUuid(), entity.getOrderNumber(),
         entity.getAccountUuid(), entity.getIdempotencyKey(), entity.getOrderSource(),
         entity.getStatus(), entity.getStatusBeforeCancel(), entity.getCancelRequestUuid(),
-        entity.getTotalRefundedAmount(), entity.getOrdererName(), toReceiver(entity),
+        entity.getCancelReason(), entity.getTotalRefundedAmount(), entity.getOrdererName(),
+        toReceiver(entity),
         shops.stream()
             .map(shop -> toDomain(shop, itemsByShop.getOrDefault(shop.getId(), List.of())))
             .toList(),

@@ -85,7 +85,7 @@ class OrderCommandServiceImplTest {
 
   private static Order savedOrder() {
     return Order.restore(10L, UUID.randomUUID(), "ORD1", UUID.randomUUID(), "idem",
-        OrderSource.DIRECT, OrderStatus.CREATED, null, null, 0L, null,
+        OrderSource.DIRECT, OrderStatus.CREATED, null, null, null, 0L, null,
         new Receiver("홍길동", "010-1234-5678", "06236", "서울시", null, null, null),
         List.of(shop(20L, 500L), shop(21L, 0L)), LocalDateTime.now(), null, null, 0L);
   }

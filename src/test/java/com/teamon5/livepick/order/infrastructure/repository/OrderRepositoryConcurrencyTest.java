@@ -2,6 +2,7 @@ package com.teamon5.livepick.order.infrastructure.repository;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.teamon5.livepick.order.domain.enums.CancelReason;
 import com.teamon5.livepick.order.domain.enums.OrderSource;
 import com.teamon5.livepick.order.domain.enums.OrderStatus;
 import com.teamon5.livepick.order.domain.model.Order;
@@ -54,7 +55,8 @@ class OrderRepositoryConcurrencyTest extends MySqlIntegrationTest {
 
     List<Throwable> results = ConcurrentRunner.run(List.of(
         () -> change(orderUuid, bothLoaded, order -> order.markPaid(NOW)),
-        () -> change(orderUuid, bothLoaded, order -> order.requestCancel(cancelRequest))));
+        () -> change(orderUuid, bothLoaded, order -> order.requestCancel(cancelRequest,
+            CancelReason.BUYER_REQUEST))));
 
     assertThat(results).filteredOn(result -> result == null).hasSize(1);
     assertThat(results).filteredOn(result -> result != null).singleElement()
