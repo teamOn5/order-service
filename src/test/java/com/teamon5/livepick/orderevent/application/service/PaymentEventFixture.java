@@ -3,6 +3,7 @@ package com.teamon5.livepick.orderevent.application.service;
 import com.msa.common.event.EventEnvelope;
 import com.msa.common.event.EventJson;
 import com.teamon5.livepick.order.application.service.OrderCommandService;
+import com.teamon5.livepick.order.domain.enums.CancelReason;
 import com.teamon5.livepick.order.domain.enums.OrderSource;
 import com.teamon5.livepick.order.domain.model.Order;
 import com.teamon5.livepick.order.domain.model.OrderItem;
@@ -10,8 +11,11 @@ import com.teamon5.livepick.order.domain.model.OrderShop;
 import com.teamon5.livepick.order.domain.model.ProductSnapshot;
 import com.teamon5.livepick.order.domain.model.PurchaseSource;
 import com.teamon5.livepick.order.domain.model.Receiver;
+import com.teamon5.livepick.order.domain.repository.OrderRepository;
 import com.teamon5.livepick.ordercoupon.application.dto.CouponDiscount;
 import com.teamon5.livepick.orderevent.application.dto.PaymentApprovedEvent;
+import com.teamon5.livepick.orderevent.application.dto.PaymentCancelFailedEvent;
+import com.teamon5.livepick.orderevent.application.dto.PaymentCanceledEvent;
 import com.teamon5.livepick.orderevent.application.dto.PaymentFailedEvent;
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -49,6 +53,41 @@ final class PaymentEventFixture {
         "1천원 할인", null, "FIXED", DISCOUNT, null, null, 0L, DISCOUNT);
     return new TransactionTemplate(transactionManager).execute(status ->
         commandService.create(order, Map.of(shop.getOrderShopUuid(), coupon)));
+  }
+
+  // 결제 후(paid) 또는 결제 전 주문에 취소를 요청하고 취소 요청 UUID를 돌려준다.
+  static UUID requestCancel(OrderRepository orderRepository,
+      PlatformTransactionManager transactionManager, Order saved, boolean paid,
+      CancelReason reason) {
+    UUID cancelRequestUuid = UUID.randomUUID();
+    new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+      Order order = orderRepository.findByOrderUuid(saved.getOrderUuid()).orElseThrow();
+      if (paid) {
+        order.markPaid(LocalDateTime.now().withNano(0));
+      }
+      order.requestCancel(cancelRequestUuid, reason);
+      orderRepository.save(order);
+    });
+    return cancelRequestUuid;
+  }
+
+  static String expired(Order order) {
+    return EventJson.toJson(EventEnvelope.of(new PaymentCanceledEvent(
+        UUID.randomUUID().toString(), order.getOrderUuid().toString(), null, "FULL", List.of(),
+        0L, "EXPIRED", Instant.now())));
+  }
+
+  static String canceled(Order order, UUID cancelRequestUuid, long canceledAmount) {
+    return EventJson.toJson(EventEnvelope.of(new PaymentCanceledEvent(
+        UUID.randomUUID().toString(), order.getOrderUuid().toString(),
+        cancelRequestUuid.toString(), "FULL", List.of(), canceledAmount, "CANCEL_REQUESTED",
+        Instant.now())));
+  }
+
+  static String cancelFailed(Order order, UUID cancelRequestUuid) {
+    return EventJson.toJson(EventEnvelope.of(new PaymentCancelFailedEvent(
+        UUID.randomUUID().toString(), order.getOrderUuid().toString(),
+        cancelRequestUuid.toString(), "PG_ERROR", "환불 실패", Instant.now())));
   }
 
   static String approved(Order order, long amount) {

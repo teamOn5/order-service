@@ -17,6 +17,8 @@ import com.msa.common.event.EventPayload;
 import com.msa.common.event.order.OrderPaidEvent;
 import com.teamon5.livepick.order.application.service.OrderPaymentService;
 import com.teamon5.livepick.orderevent.application.dto.PaymentApprovedEvent;
+import com.teamon5.livepick.orderevent.application.dto.PaymentCancelFailedEvent;
+import com.teamon5.livepick.orderevent.application.dto.PaymentCanceledEvent;
 import com.teamon5.livepick.orderevent.application.dto.PaymentFailedEvent;
 import com.teamon5.livepick.orderevent.domain.repository.ProcessedEventRepository;
 import java.time.Instant;
@@ -36,6 +38,7 @@ class PaymentEventServiceImplTest {
   private static final Instant AT = Instant.parse("2026-12-04T01:00:00Z");
   private static final UUID ORDER_UUID = UUID.randomUUID();
   private static final UUID PAYMENT_UUID = UUID.randomUUID();
+  private static final LocalDateTime LOCAL_AT = LocalDateTime.ofInstant(AT, ZoneId.systemDefault());
 
   @Mock
   private ProcessedEventRepository processedEventRepository;
@@ -72,6 +75,55 @@ class PaymentEventServiceImplTest {
   }
 
   @Test
+  void 결제_만료는_주문_만료_취소로_반영한다() {
+    handle(new PaymentCanceledEvent(PAYMENT_UUID.toString(), ORDER_UUID.toString(), null,
+        "FULL", List.of(), 0L, "EXPIRED", AT));
+
+    verify(orderPaymentService).expire(ORDER_UUID, LOCAL_AT);
+  }
+
+  @Test
+  void 취소_요청의_전체_취소는_환불액과_함께_취소_확정으로_반영한다() {
+    UUID cancelRequestUuid = UUID.randomUUID();
+    handle(new PaymentCanceledEvent(PAYMENT_UUID.toString(), ORDER_UUID.toString(),
+        cancelRequestUuid.toString(), "FULL", List.of(), 13_000L, "CANCEL_REQUESTED", AT));
+
+    verify(orderPaymentService).confirmCancel(ORDER_UUID, cancelRequestUuid, 13_000L, LOCAL_AT);
+  }
+
+  @Test
+  void 부분_취소나_알_수_없는_사유의_결제_취소는_주문에_반영하지_않는다() {
+    handle(new PaymentCanceledEvent(PAYMENT_UUID.toString(), ORDER_UUID.toString(),
+        UUID.randomUUID().toString(), "PARTIAL", List.of(), 1_000L, "CANCEL_REQUESTED", AT));
+    handle(new PaymentCanceledEvent(PAYMENT_UUID.toString(), ORDER_UUID.toString(),
+        UUID.randomUUID().toString(), "FULL", List.of(), 0L, "UNKNOWN", AT));
+
+    verifyNoInteractions(orderPaymentService);
+  }
+
+  @Test
+  void 취소_요청_UUID가_없는_취소_확정은_형식_오류로_알린다() {
+    String message = EventJson.toJson(EventEnvelope.of(new PaymentCanceledEvent(
+        PAYMENT_UUID.toString(), ORDER_UUID.toString(), null, "FULL", List.of(), 0L,
+        "CANCEL_REQUESTED", AT)));
+    given(processedEventRepository.markProcessed(any(), any())).willReturn(true);
+
+    assertThatThrownBy(() -> paymentEventService.handle(message))
+        .isInstanceOf(BusinessException.class)
+        .extracting("errorCode")
+        .isEqualTo(EventErrorCode.EVENT_DESERIALIZE_FAILED);
+  }
+
+  @Test
+  void 환불_실패는_취소_요청_되돌리기로_반영한다() {
+    UUID cancelRequestUuid = UUID.randomUUID();
+    handle(new PaymentCancelFailedEvent(PAYMENT_UUID.toString(), ORDER_UUID.toString(),
+        cancelRequestUuid.toString(), "PG_ERROR", "환불 실패", AT));
+
+    verify(orderPaymentService).revertCancel(ORDER_UUID, cancelRequestUuid);
+  }
+
+  @Test
   void 이미_처리한_이벤트는_주문에_다시_반영하지_않는다() {
     String message = EventJson.toJson(EventEnvelope.of(new PaymentApprovedEvent(
         PAYMENT_UUID.toString(), ORDER_UUID.toString(), 13_000L, "CARD", AT)));
@@ -103,5 +155,11 @@ class PaymentEventServiceImplTest {
         .isInstanceOf(BusinessException.class)
         .extracting("errorCode")
         .isEqualTo(EventErrorCode.EVENT_DESERIALIZE_FAILED);
+  }
+
+  private void handle(EventPayload payload) {
+    given(processedEventRepository.markProcessed(any(), eq(payload.eventType())))
+        .willReturn(true);
+    paymentEventService.handle(EventJson.toJson(EventEnvelope.of(payload)));
   }
 }

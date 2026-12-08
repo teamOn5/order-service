@@ -7,6 +7,7 @@ import com.msa.common.event.order.OrderCreatedEvent;
 import com.msa.common.event.order.OrderDeliveryUpdatedEvent;
 import com.msa.common.event.order.OrderItemLine;
 import com.msa.common.event.order.OrderPaidEvent;
+import com.teamon5.livepick.order.domain.enums.CancelReason;
 import com.teamon5.livepick.order.domain.model.Order;
 import com.teamon5.livepick.order.domain.model.OrderItem;
 import com.teamon5.livepick.order.domain.model.OrderShop;
@@ -26,10 +27,9 @@ final class OrderEventPayloads {
 
   static final String FULL_CANCEL = "FULL";
   static final String PAYMENT_FAILED = "PAYMENT_FAILED";
+  static final String PAYMENT_EXPIRED = "PAYMENT_EXPIRED";
   static final String BUYER = "BUYER";
-  static final String BUYER_REQUEST = "BUYER_REQUEST";
   static final String SELLER = "SELLER";
-  static final String SELLER_REQUEST = "SELLER_REQUEST";
 
   private OrderEventPayloads() {
   }
@@ -53,34 +53,52 @@ final class OrderEventPayloads {
         instant(order.getPaidAt()));
   }
 
-  // 결제 실패는 결제 전 전체 취소라 모든 상품·쿠폰을 되돌리고 환불액은 0이다.
+  // 결제 실패와 만료는 결제 전 전체 취소라 모든 상품·쿠폰을 되돌리고 환불액은 0이다.
   static OrderCanceledEvent paymentFailed(Order order, List<OrderCouponInfo> coupons) {
+    return fullyCanceled(order, coupons, 0L, PAYMENT_FAILED, null);
+  }
+
+  static OrderCanceledEvent paymentExpired(Order order, List<OrderCouponInfo> coupons) {
+    return fullyCanceled(order, coupons, 0L, PAYMENT_EXPIRED, null);
+  }
+
+  // 취소 요청이 확정된 전체 취소다. 결제 후 취소면 wasPaid가 true라 재고를 복원한다.
+  static OrderCanceledEvent cancelConfirmed(Order order, List<OrderCouponInfo> coupons,
+      long refundedAmount, CancelReason reason, UUID cancelRequestUuid) {
+    return fullyCanceled(order, coupons, refundedAmount, reason.name(),
+        cancelRequestUuid.toString());
+  }
+
+  private static OrderCanceledEvent fullyCanceled(Order order, List<OrderCouponInfo> coupons,
+      long refundedAmount, String reason, String cancelRequestUuid) {
     return new OrderCanceledEvent(order.getOrderUuid().toString(), order.getOrderNumber(),
-        order.getAccountUuid().toString(), FULL_CANCEL, false, itemLines(order),
-        appliedCoupons(order, coupons), 0L, PAYMENT_FAILED, null,
+        order.getAccountUuid().toString(), FULL_CANCEL, order.wasPaid(), itemLines(order),
+        appliedCoupons(order, coupons), refundedAmount, reason, cancelRequestUuid,
         instant(order.getCanceledAt()));
   }
 
   // 구매자 전체 취소 요청이다. 환불 요청 금액은 결제 전이면 0, 결제 후면 남은 결제액 전부다.
   static OrderCancelRequestedEvent buyerCancelRequested(Order order, String reasonDetail,
       LocalDateTime requestedAt) {
-    return fullCancelRequested(order, BUYER, BUYER_REQUEST, reasonDetail, requestedAt);
+    return fullCancelRequested(order, BUYER, CancelReason.BUYER_REQUEST, reasonDetail,
+        requestedAt);
   }
 
   static OrderCancelRequestedEvent sellerCancelRequested(Order order, String reasonDetail,
       LocalDateTime requestedAt) {
-    return fullCancelRequested(order, SELLER, SELLER_REQUEST, reasonDetail, requestedAt);
+    return fullCancelRequested(order, SELLER, CancelReason.SELLER_REQUEST, reasonDetail,
+        requestedAt);
   }
 
   private static OrderCancelRequestedEvent fullCancelRequested(Order order, String requestedBy,
-      String reason, String reasonDetail, LocalDateTime requestedAt) {
+      CancelReason reason, String reasonDetail, LocalDateTime requestedAt) {
     List<String> orderItemUuids = order.getShops().stream()
         .flatMap(shop -> shop.getItems().stream())
         .map(item -> item.getOrderItemUuid().toString())
         .toList();
     return new OrderCancelRequestedEvent(order.getOrderUuid().toString(),
         order.getCancelRequestUuid().toString(), order.getAccountUuid().toString(), FULL_CANCEL,
-        orderItemUuids, order.remainingPaidAmount(), requestedBy, reason, reasonDetail,
+        orderItemUuids, order.remainingPaidAmount(), requestedBy, reason.name(), reasonDetail,
         instant(requestedAt));
   }
 
