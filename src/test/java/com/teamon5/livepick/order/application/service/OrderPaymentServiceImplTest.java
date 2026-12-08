@@ -114,6 +114,9 @@ class OrderPaymentServiceImplTest {
 
     orderPaymentService.approve(orderUuid, PAYMENT_UUID, AMOUNT, NOW);
     orderPaymentService.fail(orderUuid, NOW);
+    orderPaymentService.expire(orderUuid, NOW);
+    orderPaymentService.confirmCancel(orderUuid, UUID.randomUUID(), 0L, NOW);
+    orderPaymentService.revertCancel(orderUuid, UUID.randomUUID());
 
     verify(orderRepository, never()).save(any());
     verify(orderEventPublishService, never()).publish(any());
@@ -147,6 +150,149 @@ class OrderPaymentServiceImplTest {
     assertThat(order.getStatus()).isEqualTo(OrderStatus.PAID);
     verify(orderRepository, never()).save(any());
     verify(orderEventPublishService, never()).publish(any());
+  }
+
+  @Test
+  void 결제가_만료되면_주문을_취소하고_PAYMENT_EXPIRED로_남긴다() {
+    Order order = order(OrderStatus.CREATED, null);
+    given(orderRepository.findByOrderUuid(order.getOrderUuid())).willReturn(Optional.of(order));
+    given(orderRepository.save(order)).willReturn(order);
+    given(orderCouponQueryService.getCoupons(order.getId())).willReturn(List.of());
+
+    orderPaymentService.expire(order.getOrderUuid(), NOW);
+
+    assertThat(order.getStatus()).isEqualTo(OrderStatus.CANCELED);
+    OrderCanceledEvent event = canceledEvent();
+    assertThat(event.reason()).isEqualTo("PAYMENT_EXPIRED");
+    assertThat(event.wasPaid()).isFalse();
+    assertThat(event.refundedAmount()).isZero();
+    assertThat(event.cancelRequestUuid()).isNull();
+  }
+
+  @Test
+  void 결제된_주문의_만료는_건너뛴다() {
+    Order order = order(OrderStatus.CREATED, null);
+    order.markPaid(NOW.minusMinutes(1));
+    given(orderRepository.findByOrderUuid(order.getOrderUuid())).willReturn(Optional.of(order));
+
+    orderPaymentService.expire(order.getOrderUuid(), NOW);
+
+    assertThat(order.getStatus()).isEqualTo(OrderStatus.PAID);
+    verify(orderRepository, never()).save(any());
+    verify(orderEventPublishService, never()).publish(any());
+  }
+
+  @Test
+  void 결제_후_취소가_확정되면_환불액과_요청_사유로_OrderCanceled를_남긴다() {
+    Order order = order(OrderStatus.CREATED, null);
+    order.markPaid(NOW.minusMinutes(2));
+    UUID cancelRequestUuid = UUID.randomUUID();
+    order.requestCancel(cancelRequestUuid, CancelReason.SELLER_REQUEST);
+    given(orderRepository.findByOrderUuid(order.getOrderUuid())).willReturn(Optional.of(order));
+    given(orderRepository.save(order)).willReturn(order);
+    given(orderCouponQueryService.getCoupons(order.getId())).willReturn(List.of());
+
+    orderPaymentService.confirmCancel(order.getOrderUuid(), cancelRequestUuid, AMOUNT, NOW);
+
+    assertThat(order.getStatus()).isEqualTo(OrderStatus.CANCELED);
+    assertThat(order.getTotalRefundedAmount()).isEqualTo(AMOUNT);
+    OrderCanceledEvent event = canceledEvent();
+    assertThat(event.reason()).isEqualTo("SELLER_REQUEST");
+    assertThat(event.wasPaid()).isTrue();
+    assertThat(event.refundedAmount()).isEqualTo(AMOUNT);
+    assertThat(event.cancelRequestUuid()).isEqualTo(cancelRequestUuid.toString());
+  }
+
+  @Test
+  void 결제_전_취소가_확정되면_환불액_0과_wasPaid_false로_남긴다() {
+    Order order = order(OrderStatus.CREATED, null);
+    UUID cancelRequestUuid = UUID.randomUUID();
+    order.requestCancel(cancelRequestUuid, CancelReason.BUYER_REQUEST);
+    given(orderRepository.findByOrderUuid(order.getOrderUuid())).willReturn(Optional.of(order));
+    given(orderRepository.save(order)).willReturn(order);
+    given(orderCouponQueryService.getCoupons(order.getId())).willReturn(List.of());
+
+    orderPaymentService.confirmCancel(order.getOrderUuid(), cancelRequestUuid, 0L, NOW);
+
+    OrderCanceledEvent event = canceledEvent();
+    assertThat(event.reason()).isEqualTo("BUYER_REQUEST");
+    assertThat(event.wasPaid()).isFalse();
+    assertThat(event.refundedAmount()).isZero();
+  }
+
+  @Test
+  void 사유가_없는_취소_요청은_구매자_요청으로_확정한다() {
+    UUID cancelRequestUuid = UUID.randomUUID();
+    Order order = cancelRequestedWithoutReason(cancelRequestUuid);
+    given(orderRepository.findByOrderUuid(order.getOrderUuid())).willReturn(Optional.of(order));
+    given(orderRepository.save(order)).willReturn(order);
+    given(orderCouponQueryService.getCoupons(order.getId())).willReturn(List.of());
+
+    orderPaymentService.confirmCancel(order.getOrderUuid(), cancelRequestUuid, 0L, NOW);
+
+    assertThat(canceledEvent().reason()).isEqualTo("BUYER_REQUEST");
+  }
+
+  @Test
+  void 다른_취소_요청의_결과나_남은_결제액을_넘는_환불은_건너뛴다() {
+    Order order = order(OrderStatus.CREATED, null);
+    order.markPaid(NOW.minusMinutes(2));
+    UUID cancelRequestUuid = UUID.randomUUID();
+    order.requestCancel(cancelRequestUuid, CancelReason.BUYER_REQUEST);
+    given(orderRepository.findByOrderUuid(order.getOrderUuid())).willReturn(Optional.of(order));
+
+    orderPaymentService.confirmCancel(order.getOrderUuid(), UUID.randomUUID(), AMOUNT, NOW);
+    orderPaymentService.confirmCancel(order.getOrderUuid(), cancelRequestUuid, AMOUNT + 1, NOW);
+    orderPaymentService.revertCancel(order.getOrderUuid(), UUID.randomUUID());
+
+    assertThat(order.getStatus()).isEqualTo(OrderStatus.CANCEL_REQUESTED);
+    verify(orderRepository, never()).save(any());
+    verify(orderEventPublishService, never()).publish(any());
+  }
+
+  @Test
+  void 환불에_실패하면_요청_전_상태로_되돌리고_이벤트를_남기지_않는다() {
+    Order order = order(OrderStatus.CREATED, null);
+    order.markPaid(NOW.minusMinutes(2));
+    UUID cancelRequestUuid = UUID.randomUUID();
+    order.requestCancel(cancelRequestUuid, CancelReason.BUYER_REQUEST);
+    given(orderRepository.findByOrderUuid(order.getOrderUuid())).willReturn(Optional.of(order));
+
+    orderPaymentService.revertCancel(order.getOrderUuid(), cancelRequestUuid);
+
+    assertThat(order.getStatus()).isEqualTo(OrderStatus.PAID);
+    assertThat(order.getCancelRequestUuid()).isNull();
+    verify(orderRepository).save(order);
+    verify(orderEventPublishService, never()).publish(any());
+  }
+
+  @Test
+  void 이미_취소된_주문의_취소_결과는_건너뛴다() {
+    Order order = order(OrderStatus.CANCELED, NOW.minusMinutes(1));
+    given(orderRepository.findByOrderUuid(order.getOrderUuid())).willReturn(Optional.of(order));
+
+    orderPaymentService.expire(order.getOrderUuid(), NOW);
+    orderPaymentService.confirmCancel(order.getOrderUuid(), UUID.randomUUID(), 0L, NOW);
+    orderPaymentService.revertCancel(order.getOrderUuid(), UUID.randomUUID());
+
+    assertThat(order.getStatus()).isEqualTo(OrderStatus.CANCELED);
+    verify(orderRepository, never()).save(any());
+    verify(orderEventPublishService, never()).publish(any());
+  }
+
+  private OrderCanceledEvent canceledEvent() {
+    ArgumentCaptor<OrderCanceledEvent> event = ArgumentCaptor.forClass(OrderCanceledEvent.class);
+    verify(orderEventPublishService).publish(event.capture());
+    return event.getValue();
+  }
+
+  // 사유 컬럼을 추가하기 전에 저장된 취소 요청이다.
+  private static Order cancelRequestedWithoutReason(UUID cancelRequestUuid) {
+    Order order = order(OrderStatus.CREATED, null);
+    return Order.restore(order.getId(), order.getOrderUuid(), order.getOrderNumber(),
+        order.getAccountUuid(), "idem", OrderSource.DIRECT, OrderStatus.CANCEL_REQUESTED,
+        OrderStatus.CREATED, cancelRequestUuid, null, 0L, null, order.getReceiver(),
+        order.getShops(), order.getOrderedAt(), null, null, 0L);
   }
 
   private static Order order(OrderStatus status, LocalDateTime canceledAt) {

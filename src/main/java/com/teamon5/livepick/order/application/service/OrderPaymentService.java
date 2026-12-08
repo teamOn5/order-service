@@ -13,4 +13,14 @@ public interface OrderPaymentService {
 
   // 결제 전 주문을 취소하고 OrderCanceled(PAYMENT_FAILED)를 남긴다.
   void fail(UUID orderUuid, LocalDateTime failedAt);
+
+  // 결제 대기 시간이 지나 결제 전 주문을 취소하고 OrderCanceled(PAYMENT_EXPIRED)를 남긴다.
+  void expire(UUID orderUuid, LocalDateTime canceledAt);
+
+  // 처리 중인 취소 요청을 확정하고 요청 사유로 OrderCanceled를 남긴다.
+  void confirmCancel(UUID orderUuid, UUID cancelRequestUuid, long refundedAmount,
+      LocalDateTime canceledAt);
+
+  // 환불에 실패한 취소 요청을 되돌린다. 주문은 요청 전 상태로 돌아가고 이벤트는 남기지 않는다.
+  void revertCancel(UUID orderUuid, UUID cancelRequestUuid);
 }
