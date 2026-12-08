@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verify;
 
 import com.msa.common.event.order.OrderCanceledEvent;
 import com.msa.common.event.order.OrderPaidEvent;
+import com.teamon5.livepick.order.domain.enums.CancelReason;
 import com.teamon5.livepick.order.domain.enums.DeliveryStatus;
 import com.teamon5.livepick.order.domain.enums.OrderItemStatus;
 import com.teamon5.livepick.order.domain.enums.OrderSource;
@@ -70,7 +71,7 @@ class OrderPaymentServiceImplTest {
   @Test
   void 결제_전_취소_요청_중에_승인되면_결제_완료만_기록하고_OrderPaid를_남긴다() {
     Order order = order(OrderStatus.CREATED, null);
-    order.requestCancel(UUID.randomUUID());
+    order.requestCancel(UUID.randomUUID(), CancelReason.BUYER_REQUEST);
     given(orderRepository.findByOrderUuid(order.getOrderUuid())).willReturn(Optional.of(order));
     given(orderRepository.save(order)).willReturn(order);
     given(orderCouponQueryService.getCoupons(order.getId())).willReturn(List.of());
@@ -157,7 +158,7 @@ class OrderPaymentServiceImplTest {
         null, 0L, null, null, status == OrderStatus.CANCELED
             ? DeliveryStatus.CANCELED : DeliveryStatus.BEFORE_PAYMENT, List.of(item));
     return Order.restore(10L, UUID.randomUUID(), "ORD1", UUID.randomUUID(), "idem",
-        OrderSource.DIRECT, status, null, null, 0L, null,
+        OrderSource.DIRECT, status, null, null, null, 0L, null,
         new Receiver("홍길동", "010-1234-5678", "06236", "서울시", null, null, null),
         List.of(shop), NOW.minusMinutes(5), null, canceledAt, 0L);
   }

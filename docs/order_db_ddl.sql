@@ -37,6 +37,7 @@ CREATE TABLE orders (
     status                VARCHAR(30)  NOT NULL COMMENT 'CREATED | PAID | CANCEL_REQUESTED | PARTIALLY_CANCELED | CANCELED | COMPLETED',
     status_before_cancel  VARCHAR(30)  NULL     COMMENT 'CANCEL_REQUESTED 직전 상태. PaymentCancelFailed 수신 시 이 값으로 복귀',
     cancel_request_uuid   CHAR(36)     NULL     COMMENT '처리 중인 취소 요청 키 (OrderCancelRequested.cancelRequestUuid). 결과 이벤트와 대조, 완료 시 NULL',
+    cancel_reason         VARCHAR(30)  NULL     COMMENT '처리 중인 취소 요청 사유 BUYER_REQUEST | SELLER_REQUEST. OrderCanceled.reason으로 보냄, 완료 시 NULL',
 
     -- 금액 (불변식: final_payment_amount = total_product_amount - total_discount_amount + total_delivery_fee)
     total_regular_amount  BIGINT       NOT NULL COMMENT '정상가 합계 (구 전체금액, 화면 표시용)',

@@ -4,6 +4,7 @@ import com.msa.common.core.error.BusinessException;
 import com.msa.common.core.error.CommonErrorCode;
 import com.msa.common.event.order.OrderCancelRequestedEvent;
 import com.teamon5.livepick.order.application.dto.OrderCancelResult;
+import com.teamon5.livepick.order.domain.enums.CancelReason;
 import com.teamon5.livepick.order.domain.exception.OrderErrorCode;
 import com.teamon5.livepick.order.domain.model.Order;
 import com.teamon5.livepick.order.domain.repository.OrderRepository;
@@ -37,7 +38,7 @@ public class OrderCancelServiceImpl implements OrderCancelService {
     requireAccount(accountUuid);
     String detail = blankToNull(reasonDetail);
     return OptimisticLockRetry.retryOnce(() -> requestOnce(
-        () -> findOwnedOrder(accountUuid, orderUuid),
+        () -> findOwnedOrder(accountUuid, orderUuid), CancelReason.BUYER_REQUEST,
         (order, now) -> OrderEventPayloads.buyerCancelRequested(order, detail, now)));
   }
 
@@ -46,16 +47,16 @@ public class OrderCancelServiceImpl implements OrderCancelService {
       String reasonDetail) {
     String detail = blankToNull(reasonDetail);
     return OptimisticLockRetry.retryOnce(() -> requestOnce(
-        () -> findSingleShopOrder(shopUuid, orderShopUuid),
+        () -> findSingleShopOrder(shopUuid, orderShopUuid), CancelReason.SELLER_REQUEST,
         (order, now) -> OrderEventPayloads.sellerCancelRequested(order, detail, now)));
   }
 
-  private OrderCancelResult requestOnce(Supplier<Order> orderLoader,
+  private OrderCancelResult requestOnce(Supplier<Order> orderLoader, CancelReason reason,
       BiFunction<Order, LocalDateTime, OrderCancelRequestedEvent> eventFactory) {
     return transactionTemplate.execute(status -> {
       Order order = orderLoader.get();
       LocalDateTime now = LocalDateTime.now();
-      order.requestCancel(UUID.randomUUID());
+      order.requestCancel(UUID.randomUUID(), reason);
       Order saved = orderRepository.save(order);
       orderEventPublishService.publish(eventFactory.apply(saved, now));
       return new OrderCancelResult(saved, saved.remainingPaidAmount());

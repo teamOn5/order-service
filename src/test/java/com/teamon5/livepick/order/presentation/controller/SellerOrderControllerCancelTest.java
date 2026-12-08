@@ -123,7 +123,7 @@ class SellerOrderControllerCancelTest {
     OrderShop shop = OrderShop.restore(20L, ORDER_SHOP, SHOP, "쇼핑몰", null, 3_000L, null, null,
         DeliveryStatus.READY_FOR_SHIPPING, List.of(item));
     return Order.restore(10L, UUID.randomUUID(), "ORD1", UUID.randomUUID(), "idem",
-        OrderSource.DIRECT, OrderStatus.CANCEL_REQUESTED, OrderStatus.PAID, UUID.randomUUID(),
+        OrderSource.DIRECT, OrderStatus.CANCEL_REQUESTED, OrderStatus.PAID, UUID.randomUUID(), null,
         0L, null, new Receiver("홍길동", "010-1234-5678", "06236", "서울시", null, null, null),
         List.of(shop), NOW, NOW, null, 0L);
   }
