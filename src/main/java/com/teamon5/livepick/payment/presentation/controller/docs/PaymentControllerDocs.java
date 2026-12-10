@@ -9,6 +9,8 @@ import com.teamon5.livepick.payment.presentation.dto.PaymentFailResponse;
 import com.teamon5.livepick.payment.presentation.dto.PaymentPrepareResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.UUID;
@@ -32,8 +34,12 @@ public interface PaymentControllerDocs {
           description = "결제 준비 중(PAYMENT4090). 0.5~1초 뒤 다시 조회")
   })
   ResponseEntity<ApiResponse<PaymentPrepareResponse>> getPaymentForOrder(
-      @Parameter(description = "로그인 계정 ID (Gateway가 전달)") UUID accountId,
-      @Parameter(description = "주문 ID") UUID orderId);
+      @Parameter(description = PaymentApiExamples.ACCOUNT_ID_DESCRIPTION, examples = {
+          @ExampleObject(name = "로컬 테스트 구매자", value = PaymentApiExamples.ACCOUNT_ID),
+          @ExampleObject(name = "다른 계정 (남의 결제 404 확인용)",
+              value = PaymentApiExamples.OTHER_ACCOUNT_ID)})
+      UUID accountId,
+      @Parameter(description = "주문 ID (주문 생성 응답의 orderId)") UUID orderId);
 
   @Operation(summary = "결제 조회",
       description = "결제 상태, 결제수단, 영수증, 누적 환불 금액을 조회한다."
@@ -48,8 +54,12 @@ public interface PaymentControllerDocs {
           description = "결제가 없거나 본인 결제가 아님(PAYMENT4040)")
   })
   ResponseEntity<ApiResponse<PaymentDetailResponse>> getPayment(
-      @Parameter(description = "로그인 계정 ID (Gateway가 전달)") UUID accountId,
-      @Parameter(description = "결제 ID") UUID paymentId);
+      @Parameter(description = PaymentApiExamples.ACCOUNT_ID_DESCRIPTION, examples = {
+          @ExampleObject(name = "로컬 테스트 구매자", value = PaymentApiExamples.ACCOUNT_ID),
+          @ExampleObject(name = "다른 계정 (남의 결제 404 확인용)",
+              value = PaymentApiExamples.OTHER_ACCOUNT_ID)})
+      UUID accountId,
+      @Parameter(description = "결제 ID (결제 준비 조회 응답의 paymentId)") UUID paymentId);
 
   @Operation(summary = "결제 승인",
       description = "결제위젯 successUrl로 받은 paymentKey·amount로 토스 승인을 요청한다."
@@ -74,8 +84,22 @@ public interface PaymentControllerDocs {
           description = "이미 승인 처리 중(PAYMENT4091), 결제할 수 없는 상태·만료(PAYMENT4092)")
   })
   ResponseEntity<ApiResponse<PaymentConfirmResponse>> confirm(
-      @Parameter(description = "로그인 계정 ID (Gateway가 전달)") UUID accountId,
-      @Parameter(description = "결제 ID (토스 orderId)") UUID paymentId,
+      @Parameter(description = PaymentApiExamples.ACCOUNT_ID_DESCRIPTION, examples = {
+          @ExampleObject(name = "로컬 테스트 구매자", value = PaymentApiExamples.ACCOUNT_ID),
+          @ExampleObject(name = "다른 계정 (남의 결제 404 확인용)",
+              value = PaymentApiExamples.OTHER_ACCOUNT_ID)})
+      UUID accountId,
+      @Parameter(description = "결제 ID (결제 준비 조회 응답의 paymentId, 토스에는 orderId로 넘긴다)")
+      UUID paymentId,
+      @io.swagger.v3.oas.annotations.parameters.RequestBody(description = "amount는 결제 준비 조회의"
+          + " 금액으로 바꿔서 보낸다. local 프로필은 paymentKey 접두어로 토스 응답을 흉내 낸다"
+          + " (fail_ 거절, unknown_ 결과 확인 중, 그 밖에는 승인).",
+          content = @Content(examples = {
+              @ExampleObject(name = "승인 (200)", value = PaymentApiExamples.CONFIRM_SUCCESS),
+              @ExampleObject(name = "카드사 거절 (402 PAYMENT4020, local)",
+                  value = PaymentApiExamples.CONFIRM_REJECTED),
+              @ExampleObject(name = "결과 확인 중 (202 COMMON2020, local)",
+                  value = PaymentApiExamples.CONFIRM_UNKNOWN)}))
       PaymentConfirmRequest request);
 
   @Operation(summary = "결제 실패 알림",
@@ -94,7 +118,21 @@ public interface PaymentControllerDocs {
           description = "결제가 없거나 본인 결제가 아님(PAYMENT4040)")
   })
   ResponseEntity<ApiResponse<PaymentFailResponse>> fail(
-      @Parameter(description = "로그인 계정 ID (Gateway가 전달)") UUID accountId,
-      @Parameter(description = "결제 ID (토스 orderId)") UUID paymentId,
+      @Parameter(description = PaymentApiExamples.ACCOUNT_ID_DESCRIPTION, examples = {
+          @ExampleObject(name = "로컬 테스트 구매자", value = PaymentApiExamples.ACCOUNT_ID),
+          @ExampleObject(name = "다른 계정 (남의 결제 404 확인용)",
+              value = PaymentApiExamples.OTHER_ACCOUNT_ID)})
+      UUID accountId,
+      @Parameter(description = "결제 ID (결제 준비 조회 응답의 paymentId, 토스에는 orderId로 넘긴다)")
+      UUID paymentId,
+      @io.swagger.v3.oas.annotations.parameters.RequestBody(description = "failUrl로 받은 토스 오류 코드."
+          + " 예시는 자주 나오는 코드다.",
+          content = @Content(examples = {
+              @ExampleObject(name = "사용자가 결제창을 닫음 (READY 유지, 다시 결제 가능)",
+                  value = PaymentApiExamples.FAIL_USER_CANCELED),
+              @ExampleObject(name = "결제 중단 (FAILED, 주문 취소)",
+                  value = PaymentApiExamples.FAIL_ABORTED),
+              @ExampleObject(name = "카드사 거절 (FAILED, 주문 취소)",
+                  value = PaymentApiExamples.FAIL_CARD_REJECTED)}))
       PaymentFailRequest request);
 }

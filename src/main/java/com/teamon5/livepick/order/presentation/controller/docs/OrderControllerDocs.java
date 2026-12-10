@@ -11,6 +11,8 @@ import com.teamon5.livepick.order.presentation.dto.OrderSearchRequest;
 import com.teamon5.livepick.order.presentation.dto.OrderSummaryResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.UUID;
@@ -42,9 +44,31 @@ public interface OrderControllerDocs {
           description = "상품·배송지·재고·쿠폰 서비스 호출 실패(COMMON5020)")
   })
   ResponseEntity<ApiResponse<OrderCreateResponse>> createOrder(
-      @Parameter(description = "로그인 계정 ID (Gateway가 전달)") UUID accountId,
-      @Parameter(description = "중복 주문 방지 키 (필수, 1~100자)")
+      @Parameter(description = OrderApiExamples.ACCOUNT_ID_DESCRIPTION, examples = {
+          @ExampleObject(name = "로컬 테스트 구매자", value = OrderApiExamples.ACCOUNT_ID),
+          @ExampleObject(name = "다른 계정 (남의 주문 404 확인용)",
+              value = OrderApiExamples.OTHER_ACCOUNT_ID)})
+      UUID accountId,
+      @Parameter(description = "중복 주문 방지 키 (필수, 1~100자). 같은 키로 다시 보내면 처음 만든 주문을"
+          + " 200으로 돌려주므로, 새 주문을 만들 때는 값을 바꾼다.",
+          example = "order-create-001")
       String idempotencyKey,
+      @io.swagger.v3.oas.annotations.parameters.RequestBody(description = "주문할 쇼핑몰별 상품."
+          + " 예시는 로컬 고정 상품·쿠폰이고, 이름의 괄호는 기대 응답이다.",
+          content = @Content(examples = {
+              @ExampleObject(name = "바로구매 · 옵션 상품 + 12.5% 쿠폰 (201)",
+                  value = OrderApiExamples.CREATE_DIRECT_WITH_COUPON),
+              @ExampleObject(name = "바로구매 · 쿠폰 없음 (201)",
+                  value = OrderApiExamples.CREATE_DIRECT_NO_COUPON),
+              @ExampleObject(name = "라이브 구매 (201)", value = OrderApiExamples.CREATE_LIVE),
+              @ExampleObject(name = "최소 주문금액 미달 쿠폰 (400 ORDER40022)",
+                  value = OrderApiExamples.CREATE_COUPON_MIN_AMOUNT),
+              @ExampleObject(name = "품절 상품 (409 ORDER4094)",
+                  value = OrderApiExamples.CREATE_SOLD_OUT),
+              @ExampleObject(name = "휴업 쇼핑몰 (409 ORDER4093)",
+                  value = OrderApiExamples.CREATE_CLOSED_SHOP),
+              @ExampleObject(name = "재고 부족 (409 ORDER4092)",
+                  value = OrderApiExamples.CREATE_OUT_OF_STOCK)}))
       OrderCreateRequest request);
 
   @Operation(summary = "내 주문 목록",
@@ -59,7 +83,11 @@ public interface OrderControllerDocs {
           description = "로그인 필요(COMMON4010)")
   })
   ResponseEntity<ApiResponse<PageResult<OrderSummaryResponse>>> getMyOrders(
-      @Parameter(description = "로그인 계정 ID (Gateway가 전달)") UUID accountId,
+      @Parameter(description = OrderApiExamples.ACCOUNT_ID_DESCRIPTION, examples = {
+          @ExampleObject(name = "로컬 테스트 구매자", value = OrderApiExamples.ACCOUNT_ID),
+          @ExampleObject(name = "다른 계정 (남의 주문 404 확인용)",
+              value = OrderApiExamples.OTHER_ACCOUNT_ID)})
+      UUID accountId,
       @ParameterObject OrderSearchRequest request);
 
   @Operation(summary = "내 주문 상세",
@@ -73,8 +101,12 @@ public interface OrderControllerDocs {
           description = "주문이 없거나 본인 주문이 아님(ORDER4040)")
   })
   ResponseEntity<ApiResponse<OrderDetailResponse>> getMyOrder(
-      @Parameter(description = "로그인 계정 ID (Gateway가 전달)") UUID accountId,
-      @Parameter(description = "주문 ID") UUID orderId);
+      @Parameter(description = OrderApiExamples.ACCOUNT_ID_DESCRIPTION, examples = {
+          @ExampleObject(name = "로컬 테스트 구매자", value = OrderApiExamples.ACCOUNT_ID),
+          @ExampleObject(name = "다른 계정 (남의 주문 404 확인용)",
+              value = OrderApiExamples.OTHER_ACCOUNT_ID)})
+      UUID accountId,
+      @Parameter(description = "주문 ID (주문 생성·목록 응답의 orderId)") UUID orderId);
 
   @Operation(summary = "주문 취소 요청",
       description = "본인 주문 전체의 취소를 요청한다. 결제 전(CREATED)과 결제 후(PAID) 모두 가능하고,"
@@ -94,7 +126,15 @@ public interface OrderControllerDocs {
               + " 이미 취소됐거나 취소할 수 없는 상태(ORDER4090)")
   })
   ResponseEntity<ApiResponse<OrderCancelResponse>> requestCancel(
-      @Parameter(description = "로그인 계정 ID (Gateway가 전달)") UUID accountId,
-      @Parameter(description = "주문 ID") UUID orderId,
+      @Parameter(description = OrderApiExamples.ACCOUNT_ID_DESCRIPTION, examples = {
+          @ExampleObject(name = "로컬 테스트 구매자", value = OrderApiExamples.ACCOUNT_ID),
+          @ExampleObject(name = "다른 계정 (남의 주문 404 확인용)",
+              value = OrderApiExamples.OTHER_ACCOUNT_ID)})
+      UUID accountId,
+      @Parameter(description = "주문 ID (주문 생성·목록 응답의 orderId)") UUID orderId,
+      @io.swagger.v3.oas.annotations.parameters.RequestBody(description = "본문은 생략할 수 있다.",
+          content = @Content(examples = {
+              @ExampleObject(name = "사유 입력", value = OrderApiExamples.CANCEL_WITH_REASON),
+              @ExampleObject(name = "사유 없이", value = OrderApiExamples.CANCEL_EMPTY)}))
       OrderCancelRequest request);
 }

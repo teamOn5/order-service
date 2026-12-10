@@ -11,6 +11,8 @@ import com.teamon5.livepick.order.presentation.dto.SellerOrderSearchRequest;
 import com.teamon5.livepick.order.presentation.dto.SellerOrderSummaryResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.UUID;
@@ -36,8 +38,13 @@ public interface SellerOrderControllerDocs {
           description = "shop-service 권한 조회 실패(COMMON5020)")
   })
   ResponseEntity<ApiResponse<PageResult<SellerOrderSummaryResponse>>> getShopOrders(
-      @Parameter(description = "로그인 계정 ID (Gateway가 전달)") UUID accountId,
-      @Parameter(description = "쇼핑몰 ID") UUID shopId,
+      @Parameter(description = OrderApiExamples.ACCOUNT_ID_DESCRIPTION, examples =
+          @ExampleObject(name = "로컬 테스트 판매자 (local은 모든 쇼핑몰 권한 통과)",
+              value = OrderApiExamples.ACCOUNT_ID))
+      UUID accountId,
+      @Parameter(description = "쇼핑몰 ID", examples =
+          @ExampleObject(name = "로컬 테스트 쇼핑몰", value = OrderApiExamples.SHOP_ID))
+      UUID shopId,
       @ParameterObject SellerOrderSearchRequest request);
 
   @Operation(summary = "쇼핑몰 주문 상세",
@@ -55,9 +62,15 @@ public interface SellerOrderControllerDocs {
           description = "shop-service 권한 조회 실패(COMMON5020)")
   })
   ResponseEntity<ApiResponse<SellerOrderDetailResponse>> getShopOrder(
-      @Parameter(description = "로그인 계정 ID (Gateway가 전달)") UUID accountId,
-      @Parameter(description = "쇼핑몰 ID") UUID shopId,
-      @Parameter(description = "쇼핑몰 주문 ID") UUID orderShopId);
+      @Parameter(description = OrderApiExamples.ACCOUNT_ID_DESCRIPTION, examples =
+          @ExampleObject(name = "로컬 테스트 판매자 (local은 모든 쇼핑몰 권한 통과)",
+              value = OrderApiExamples.ACCOUNT_ID))
+      UUID accountId,
+      @Parameter(description = "쇼핑몰 ID", examples =
+          @ExampleObject(name = "로컬 테스트 쇼핑몰", value = OrderApiExamples.SHOP_ID))
+      UUID shopId,
+      @Parameter(description = "쇼핑몰 주문 ID (쇼핑몰 주문 목록 응답의 orderShopId)")
+      UUID orderShopId);
 
   @Operation(summary = "쇼핑몰 주문 취소 요청",
       description = "판매자가 쇼핑몰 주문 전체의 취소를 요청한다. 주문은 CANCEL_REQUESTED가 되고,"
@@ -81,9 +94,18 @@ public interface SellerOrderControllerDocs {
           description = "shop-service 권한 조회 실패(COMMON5020)")
   })
   ResponseEntity<ApiResponse<SellerOrderCancelResponse>> requestCancel(
-      @Parameter(description = "로그인 계정 ID (Gateway가 전달)") UUID accountId,
-      @Parameter(description = "쇼핑몰 ID") UUID shopId,
-      @Parameter(description = "쇼핑몰 주문 ID") UUID orderShopId,
+      @Parameter(description = OrderApiExamples.ACCOUNT_ID_DESCRIPTION, examples =
+          @ExampleObject(name = "로컬 테스트 판매자 (local은 모든 쇼핑몰 권한 통과)",
+              value = OrderApiExamples.ACCOUNT_ID))
+      UUID accountId,
+      @Parameter(description = "쇼핑몰 ID", examples =
+          @ExampleObject(name = "로컬 테스트 쇼핑몰", value = OrderApiExamples.SHOP_ID))
+      UUID shopId,
+      @Parameter(description = "쇼핑몰 주문 ID (쇼핑몰 주문 목록 응답의 orderShopId)")
+      UUID orderShopId,
+      @io.swagger.v3.oas.annotations.parameters.RequestBody(content = @Content(examples = {
+          @ExampleObject(name = "사유 입력", value = OrderApiExamples.SELLER_CANCEL),
+          @ExampleObject(name = "사유 없음 (400)", value = OrderApiExamples.CANCEL_EMPTY)}))
       SellerOrderCancelRequest request);
 
   @Operation(summary = "쇼핑몰 주문 배송 상태 변경",
@@ -109,8 +131,20 @@ public interface SellerOrderControllerDocs {
           description = "shop-service 권한 조회 실패(COMMON5020)")
   })
   ResponseEntity<ApiResponse<SellerOrderDeliveryResponse>> updateDelivery(
-      @Parameter(description = "로그인 계정 ID (Gateway가 전달)") UUID accountId,
-      @Parameter(description = "쇼핑몰 ID") UUID shopId,
-      @Parameter(description = "쇼핑몰 주문 ID") UUID orderShopId,
+      @Parameter(description = OrderApiExamples.ACCOUNT_ID_DESCRIPTION, examples =
+          @ExampleObject(name = "로컬 테스트 판매자 (local은 모든 쇼핑몰 권한 통과)",
+              value = OrderApiExamples.ACCOUNT_ID))
+      UUID accountId,
+      @Parameter(description = "쇼핑몰 ID", examples =
+          @ExampleObject(name = "로컬 테스트 쇼핑몰", value = OrderApiExamples.SHOP_ID))
+      UUID shopId,
+      @Parameter(description = "쇼핑몰 주문 ID (쇼핑몰 주문 목록 응답의 orderShopId)")
+      UUID orderShopId,
+      @io.swagger.v3.oas.annotations.parameters.RequestBody(content = @Content(examples = {
+          @ExampleObject(name = "발송 · 송장 등록 또는 수정 (IN_DELIVERY)",
+              value = OrderApiExamples.DELIVERY_SHIP),
+          @ExampleObject(name = "배송 완료 (DELIVERED)", value = OrderApiExamples.DELIVERY_DONE),
+          @ExampleObject(name = "송장번호 없이 발송 (400 ORDER40017)",
+              value = OrderApiExamples.DELIVERY_SHIP_NO_TRACKING)}))
       SellerOrderDeliveryRequest request);
 }
