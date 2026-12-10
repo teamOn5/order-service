@@ -11,8 +11,10 @@ import com.teamon5.livepick.order.presentation.dto.SellerOrderSearchRequest;
 import com.teamon5.livepick.order.presentation.dto.SellerOrderSummaryResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.enums.ParameterIn;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.UUID;
@@ -33,10 +35,14 @@ public interface SellerOrderControllerDocs {
       @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401",
           description = "로그인 필요(COMMON4010)"),
       @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403",
-          description = "쇼핑몰 관리자가 아님(COMMON4030)"),
+          description = "판매자 역할(SELLER·MANAGER)이 아니거나 쇼핑몰 관리자가 아님(COMMON4030)"),
       @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "502",
           description = "shop-service 권한 조회 실패(COMMON5020)")
   })
+  @Parameter(in = ParameterIn.HEADER, name = "X-User-Role",
+      description = OrderApiExamples.USER_ROLE_DESCRIPTION,
+      schema = @Schema(type = "string", allowableValues = {"SELLER", "MANAGER", "MEMBER"},
+          defaultValue = "SELLER"))
   ResponseEntity<ApiResponse<PageResult<SellerOrderSummaryResponse>>> getShopOrders(
       @Parameter(description = OrderApiExamples.ACCOUNT_ID_DESCRIPTION, examples =
           @ExampleObject(name = "로컬 테스트 판매자 (local은 모든 쇼핑몰 권한 통과)",
@@ -55,12 +61,16 @@ public interface SellerOrderControllerDocs {
       @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401",
           description = "로그인 필요(COMMON4010)"),
       @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403",
-          description = "쇼핑몰 관리자가 아님(COMMON4030)"),
+          description = "판매자 역할(SELLER·MANAGER)이 아니거나 쇼핑몰 관리자가 아님(COMMON4030)"),
       @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404",
           description = "없거나 다른 쇼핑몰의 주문이거나 결제 전 주문(ORDER4040)"),
       @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "502",
           description = "shop-service 권한 조회 실패(COMMON5020)")
   })
+  @Parameter(in = ParameterIn.HEADER, name = "X-User-Role",
+      description = OrderApiExamples.USER_ROLE_DESCRIPTION,
+      schema = @Schema(type = "string", allowableValues = {"SELLER", "MANAGER", "MEMBER"},
+          defaultValue = "SELLER"))
   ResponseEntity<ApiResponse<SellerOrderDetailResponse>> getShopOrder(
       @Parameter(description = OrderApiExamples.ACCOUNT_ID_DESCRIPTION, examples =
           @ExampleObject(name = "로컬 테스트 판매자 (local은 모든 쇼핑몰 권한 통과)",
@@ -84,7 +94,7 @@ public interface SellerOrderControllerDocs {
       @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401",
           description = "로그인 필요(COMMON4010)"),
       @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403",
-          description = "쇼핑몰 관리자가 아님(COMMON4030)"),
+          description = "판매자 역할(SELLER·MANAGER)이 아니거나 쇼핑몰 관리자가 아님(COMMON4030)"),
       @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404",
           description = "없거나 다른 쇼핑몰의 주문이거나 결제 전 주문(ORDER4040)"),
       @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409",
@@ -93,6 +103,10 @@ public interface SellerOrderControllerDocs {
       @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "502",
           description = "shop-service 권한 조회 실패(COMMON5020)")
   })
+  @Parameter(in = ParameterIn.HEADER, name = "X-User-Role",
+      description = OrderApiExamples.USER_ROLE_DESCRIPTION,
+      schema = @Schema(type = "string", allowableValues = {"SELLER", "MANAGER", "MEMBER"},
+          defaultValue = "SELLER"))
   ResponseEntity<ApiResponse<SellerOrderCancelResponse>> requestCancel(
       @Parameter(description = OrderApiExamples.ACCOUNT_ID_DESCRIPTION, examples =
           @ExampleObject(name = "로컬 테스트 판매자 (local은 모든 쇼핑몰 권한 통과)",
@@ -121,7 +135,7 @@ public interface SellerOrderControllerDocs {
       @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401",
           description = "로그인 필요(COMMON4010)"),
       @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403",
-          description = "쇼핑몰 관리자가 아님(COMMON4030)"),
+          description = "판매자 역할(SELLER·MANAGER)이 아니거나 쇼핑몰 관리자가 아님(COMMON4030)"),
       @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404",
           description = "없거나 다른 쇼핑몰의 주문이거나 결제 전 주문(ORDER4040)"),
       @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409",
@@ -130,6 +144,10 @@ public interface SellerOrderControllerDocs {
       @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "502",
           description = "shop-service 권한 조회 실패(COMMON5020)")
   })
+  @Parameter(in = ParameterIn.HEADER, name = "X-User-Role",
+      description = OrderApiExamples.USER_ROLE_DESCRIPTION,
+      schema = @Schema(type = "string", allowableValues = {"SELLER", "MANAGER", "MEMBER"},
+          defaultValue = "SELLER"))
   ResponseEntity<ApiResponse<SellerOrderDeliveryResponse>> updateDelivery(
       @Parameter(description = OrderApiExamples.ACCOUNT_ID_DESCRIPTION, examples =
           @ExampleObject(name = "로컬 테스트 판매자 (local은 모든 쇼핑몰 권한 통과)",

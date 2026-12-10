@@ -7,6 +7,9 @@ final class OrderApiExamples {
   static final String ACCOUNT_ID_DESCRIPTION = "로그인 계정 ID. Gateway를 거치면 토큰의 계정으로 채워지고,"
       + " 서비스에 바로 호출할 때만 직접 넣는다. 로컬 고정 데이터는 예시에서 고른다.";
 
+  static final String USER_ROLE_DESCRIPTION = "계정 역할. Gateway를 거치면 토큰의 역할로 채워지고,"
+      + " 판매자 API는 SELLER·MANAGER만 통과한다(MEMBER는 403).";
+
   static final String ACCOUNT_ID = "11111111-1111-4111-8111-111111111111";
   static final String OTHER_ACCOUNT_ID = "99999999-9999-4999-8999-999999999999";
   static final String SHOP_ID = "22222222-2222-4222-8222-222222222222";

@@ -29,4 +29,7 @@ services:
       - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eureka:8761/eureka/
       - EUREKA_INSTANCE_IP_ADDRESS=192.168.10.141
       - EUREKA_INSTANCE_NON_SECURE_PORT=8086
+      # X-Internal-Token 검증 키 (조직 시크릿, Gateway와 같은 값)와 모드 (OFF | LOG | ENFORCE, 기본 LOG)
+      - INTERNAL_TOKEN_SECRET=${INTERNAL_TOKEN_SECRET:-}
+      - COMMON_AUTH_INTERNAL_TOKEN_MODE=${COMMON_AUTH_INTERNAL_TOKEN_MODE:-LOG}
     restart: always

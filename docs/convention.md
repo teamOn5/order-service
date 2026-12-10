@@ -24,6 +24,11 @@ Gateway는 아래 경로를 prefix 제거 없이 그대로 order-service로 보�
 ### 인증 헤더
 
 - 구매자 식별은 Gateway가 넣는 `X-Account-Id`(계정 UUID)로 한다. 없으면 401(`COMMON4010`).
+- 헤더 검증은 common-auth 필터가 컨트롤러보다 먼저 한다. 설정은 `application.yaml`의 `common.auth`다.
+  - `X-Internal-Token`: Gateway(또는 서명한 서비스)를 거친 요청인지 확인한다. 모드는 `COMMON_AUTH_INTERNAL_TOKEN_MODE`(`OFF`/`LOG`/`ENFORCE`, 기본 `LOG`), 키는 조직 시크릿 `INTERNAL_TOKEN_SECRET`이다. `ENFORCE`에서는 서명 없는 직접 호출이 401이다.
+  - 경로 규칙: `/internal/**` 누구나, `/api/v1/seller/**` `SELLER`·`MANAGER`(아니면 403 `COMMON4030`), 나머지 `/api/v1/**` 로그인 필요(없으면 401 `COMMON4010`). 위에서부터 처음 맞는 규칙 하나만 적용하므로 넓은 경로를 아래에 둔다.
+  - 컨트롤러는 `@RequestHeader("X-Account-Id")`를 그대로 쓴다. Swagger에서 계정 헤더를 직접 넣어 테스트하기 위해서다.
+  - 다른 서비스를 부르는 Feign 클라이언트는 `url` 없이 서비스 이름으로 선언한다. common-auth가 현재 사용자 계정·역할로 서명을 붙인다. 외부 API(토스)는 RestClient라 서명하지 않는다.
 - 주문 소유자가 아니면 404로 응답한다. 다른 사람 주문의 존재 여부를 드러내지 않기 위해서다.
 
 ### 판매자 API 권한 확인
