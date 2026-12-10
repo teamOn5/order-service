@@ -50,6 +50,23 @@ eureka:
   instance:
     prefer-ip-address: true
 
+# Gateway가 넣은 X-Account-Id·X-User-Role·X-Internal-Token으로 사용자와 경로 권한을 확인한다.
+common:
+  auth:
+    internal-token:
+      # LOG: 서명 검증에 실패해도 경고만 남긴다. dev에서 경고가 없는 것을 확인한 뒤 ENFORCE로 바꾼다.
+      mode: ${COMMON_AUTH_INTERNAL_TOKEN_MODE:LOG}
+      # Gateway 통합 Swagger가 서명 없이 문서를 가져가므로 이 서비스의 api-docs 경로를 제외한다.
+      excluded-paths: /actuator/**,/api/order/v3/api-docs/**,/swagger-ui/**,/swagger-ui.html,/error
+    # 위에서부터 처음 맞는 규칙 하나만 적용한다.
+    access-rules:
+      - paths: /internal/**
+        access: permit-all
+      - paths: /api/v1/seller/**
+        roles: SELLER, MANAGER
+      - paths: /api/v1/**
+        access: authenticated
+
 management:
   endpoints:
     web:

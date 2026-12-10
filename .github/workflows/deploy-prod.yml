@@ -63,11 +63,18 @@ jobs:
           EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: ${{ secrets.EUREKA_CLIENT_SERVICEURL_DEFAULTZONE }}
           BACKEND_EC2_PRIVATE_IP: ${{ secrets.BACKEND_EC2_PRIVATE_IP }}
           TOSS_PAYMENTS_SECRET_KEY: ${{ secrets.TOSS_PAYMENTS_SECRET_KEY }}
+          INTERNAL_TOKEN_SECRET: ${{ secrets.INTERNAL_TOKEN_SECRET }}
         run: |
           set -e
           # 키가 없으면 새 컨테이너가 기동에 실패하므로, 실행 중인 컨테이너를 내리기 전에 멈춘다.
           if [ -z "$TOSS_PAYMENTS_SECRET_KEY" ]; then
             echo "::error::TOSS_PAYMENTS_SECRET_KEY 가 비어 있어 배포를 중단합니다"
+            exit 1
+          fi
+          if [ -z "$INTERNAL_TOKEN_SECRET" ]; then
+            echo "::warning::INTERNAL_TOKEN_SECRET 이 비어 있어 X-Internal-Token 검증을 하지 않습니다"
+          elif [ "$(printf '%s' "$INTERNAL_TOKEN_SECRET" | wc -c)" -lt 32 ]; then
+            echo "::error::INTERNAL_TOKEN_SECRET 은 32바이트 이상이어야 합니다"
             exit 1
           fi
           mkdir -p ~/.ssh
@@ -89,6 +96,7 @@ jobs:
           EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=$EUREKA_CLIENT_SERVICEURL_DEFAULTZONE
           BACKEND_EC2_PRIVATE_IP=$BACKEND_EC2_PRIVATE_IP
           TOSS_PAYMENTS_SECRET_KEY=$TOSS_PAYMENTS_SECRET_KEY
+          INTERNAL_TOKEN_SECRET=$INTERNAL_TOKEN_SECRET
           EOF
           ssh $SSH_OPTS ubuntu@"$EC2_HOST" "
             set -e

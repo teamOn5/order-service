@@ -39,6 +39,16 @@ EnvironmentPostProcessor가 가장 낮은 우선순위로 아래 기본값을 �
 - `eureka.instance.metadata-map[prometheus.scrape|prometheus.path]`
 - `eureka.instance.prefer-ip-address=true`
 
+## common-auth (`com.msa.common.auth`)
+
+Gateway 헤더(`X-Account-Id`, `X-User-Role`, `X-Internal-Token`)로 현재 사용자·역할을 확인하고, 서비스 간 호출에 서명한다. 의존성만 추가하면 자동 설정된다.
+
+- `InternalTokenFilter`: `X-Internal-Token` 서명 검증. `common.auth.internal-token.mode`(`OFF`/`LOG`/`ENFORCE`), 키 `INTERNAL_TOKEN_SECRET`(32바이트 이상)
+- `AccessRuleFilter`: `common.auth.access-rules` 경로 규칙(`permit-all`, `authenticated`, `roles`), 요청 동안 `AuthContextHolder`에 사용자를 담는다.
+- `AuthContextHolder`: `current()`, `require()`, `currentAccountId()`. Kafka 컨슈머·스케줄러 스레드에서는 비어 있다.
+- `@CurrentUser AuthUser`, `@RequireRole`: 컨트롤러용. order는 Swagger 테스트를 위해 `@RequestHeader`를 유지한다.
+- Feign 서명 인터셉터: `url` 없이 서비스 이름으로 부르는 클라이언트에 자동 등록된다. `url`을 지정한 내부 클라이언트는 `InternalFeignConfig`를 지정한다.
+
 ## common-event (`com.msa.common.event`)
 
 Kafka 이벤트의 공통 Envelope와 String(JSON) 직렬화를 제공한다. Spring·spring-kafka에 의존하지 않으므로 Kafka 연동은 `StringSerializer`/`StringDeserializer`로 서비스에서 처리한다.

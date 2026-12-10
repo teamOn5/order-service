@@ -4,9 +4,18 @@ on:
   push:
     branches: [ develop ]
   workflow_dispatch:
+    inputs:
+      internal_token_mode:
+        description: 'X-Internal-Token 검증 모드 (push 배포는 LOG)'
+        type: choice
+        options: [ LOG, ENFORCE, OFF ]
+        default: LOG
 
 env:
   SERVICE_NAME: order-service
+  # docker-compose.dev.yml이 읽는 common-auth 설정 (비밀 키는 조직 시크릿)
+  INTERNAL_TOKEN_SECRET: ${{ secrets.INTERNAL_TOKEN_SECRET }}
+  COMMON_AUTH_INTERNAL_TOKEN_MODE: ${{ inputs.internal_token_mode || 'LOG' }}
 
 permissions:
   contents: read

@@ -89,7 +89,8 @@
 - **인증·인가:** Gateway가 JWT를 검증한 뒤 주입하는 헤더로 `SecurityContext` 및 리소스 소유권을 검증한다. (일반 요청마다 `user-service`에 Feign 호출하지 않음)
   - `X-Account-Id`: 사용자 식별자(액세스 토큰 `sub`). 주문 소유자 키로 사용한다.
   - `X-Internal-Token`: Gateway 경유 요청임을 증명하는 토큰.
-  - `X-User-Role`: 구매자/판매자/관리자 구분. **Gateway에 아직 없으므로 추가 요청 필요.** 추가 전까지 `/api/v1/seller/**`, `/api/v1/manager/**`는 구현하더라도 권한 검증을 완료로 간주하지 않는다.
+  - `X-User-Role`: `MEMBER`/`SELLER`/`MANAGER`. Gateway가 액세스 토큰의 역할로 넣는다.
+  - 헤더 검증은 common-auth로 한다. `X-Internal-Token` 서명 확인과 경로별 로그인·역할 규칙은 `application.yaml`의 `common.auth`에 둔다. ([convention.md](docs/convention.md#인증-헤더))
   - 클라이언트가 직접 보낸 같은 이름의 헤더는 Gateway가 제거한 뒤 다시 넣으므로, 서비스는 이 헤더를 신뢰하되 Gateway를 거치지 않은 직접 호출은 허용하지 않는다.
 
 ---
