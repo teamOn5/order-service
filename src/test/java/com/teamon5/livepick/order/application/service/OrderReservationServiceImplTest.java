@@ -9,6 +9,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
+import com.teamon5.livepick.ordercoupon.application.dto.CouponReservation;
 import com.msa.common.core.error.BusinessException;
 import com.msa.common.core.error.CommonErrorCode;
 import com.msa.common.core.error.ErrorCode;
@@ -36,7 +37,7 @@ class OrderReservationServiceImplTest {
   private static final UUID ACCOUNT = UUID.randomUUID();
   private static final List<StockItem> STOCK =
       List.of(new StockItem(new ProductOptionRef(UUID.randomUUID(), null), 1));
-  private static final List<UUID> COUPONS = List.of(UUID.randomUUID());
+  private static final List<CouponReservation> COUPONS = List.of(coupon());
 
   @Mock
   private StockClient stockClient;
@@ -94,6 +95,21 @@ class OrderReservationServiceImplTest {
   }
 
   @Test
+  void 쿠폰_여러_장_중_일부만_잡혔을_수_있으면_쿠폰도_되돌린다() {
+    List<CouponReservation> coupons = List.of(coupon(), coupon());
+    willThrow(new BusinessException(OrderCouponErrorCode.COUPON_ALREADY_RESERVED))
+        .given(couponService).reserve(ORDER, ACCOUNT, coupons);
+    willThrow(new BusinessException(CommonErrorCode.EXTERNAL_SERVICE_ERROR))
+        .given(couponService).release(ORDER);
+
+    assertErrorCode(() -> reservationService.reserve(ORDER, ACCOUNT, STOCK, coupons),
+        OrderCouponErrorCode.COUPON_ALREADY_RESERVED);
+
+    verify(stockClient).release(ORDER);
+    verify(compensationService).recordCouponReleaseFailure(ORDER);
+  }
+
+  @Test
   void 재고를_되돌리지_못하면_보상_대상으로_기록하고_쿠폰_오류를_던진다() {
     willThrow(new BusinessException(OrderCouponErrorCode.COUPON_NOT_APPLICABLE))
         .given(couponService).reserve(ORDER, ACCOUNT, COUPONS);
@@ -147,6 +163,10 @@ class OrderReservationServiceImplTest {
 
     verify(stockClient).release(ORDER);
     verifyNoInteractions(couponService, compensationService);
+  }
+
+  private static CouponReservation coupon() {
+    return new CouponReservation(UUID.randomUUID(), UUID.randomUUID(), 50_000L);
   }
 
   private static void assertErrorCode(ThrowingCallable callable, ErrorCode errorCode) {

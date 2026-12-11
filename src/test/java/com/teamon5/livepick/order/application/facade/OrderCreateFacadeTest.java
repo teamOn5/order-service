@@ -15,6 +15,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
+import com.teamon5.livepick.ordercoupon.application.dto.CouponReservation;
 import com.msa.common.core.error.BusinessException;
 import com.msa.common.core.error.CommonErrorCode;
 import com.msa.common.core.error.ErrorCode;
@@ -142,7 +143,8 @@ class OrderCreateFacadeTest {
     assertThat(savedCoupons.getValue())
         .containsExactly(Map.entry(order.getShops().get(0).getOrderShopUuid(), DISCOUNT));
     verify(orderReservationService).reserve(eq(order.getOrderUuid()), eq(ACCOUNT),
-        reservedStock.capture(), eq(List.of(COUPON)));
+        reservedStock.capture(),
+        eq(List.of(new CouponReservation(COUPON, SHOP, 61_000L))));
     assertThat(reservedStock.getValue()).containsExactly(
         new StockItem(KNIT.ref(), 1), new StockItem(MUG.ref(), 1));
   }

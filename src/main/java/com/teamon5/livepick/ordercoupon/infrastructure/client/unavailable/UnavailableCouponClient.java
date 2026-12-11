@@ -4,6 +4,7 @@ import com.msa.common.core.error.BusinessException;
 import com.msa.common.core.error.CommonErrorCode;
 import com.teamon5.livepick.ordercoupon.application.client.CouponClient;
 import com.teamon5.livepick.ordercoupon.application.client.dto.CouponQuote;
+import com.teamon5.livepick.ordercoupon.application.dto.CouponReservation;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.context.annotation.Profile;
@@ -22,7 +23,7 @@ public class UnavailableCouponClient implements CouponClient {
   }
 
   @Override
-  public void reserve(UUID orderUuid, UUID accountUuid, List<UUID> userCouponUuids) {
+  public void reserve(UUID orderUuid, UUID accountUuid, List<CouponReservation> coupons) {
     throw new BusinessException(CommonErrorCode.EXTERNAL_SERVICE_ERROR);
   }
 

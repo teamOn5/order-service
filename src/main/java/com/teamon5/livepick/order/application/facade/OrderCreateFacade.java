@@ -26,6 +26,7 @@ import com.teamon5.livepick.order.domain.model.OrderNumbers;
 import com.teamon5.livepick.order.domain.model.OrderShop;
 import com.teamon5.livepick.order.domain.model.Receiver;
 import com.teamon5.livepick.ordercoupon.application.dto.CouponDiscount;
+import com.teamon5.livepick.ordercoupon.application.dto.CouponReservation;
 import com.teamon5.livepick.ordercoupon.application.service.OrderCouponReservationService;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -69,7 +70,7 @@ public class OrderCreateFacade {
     Order order = Order.create(accountUuid, idempotencyKey, OrderNumbers.next(now),
         command.orderSource(), null, receiver, priced.shops(), now);
     orderReservationService.reserve(order.getOrderUuid(), accountUuid, stockItems(order),
-        priced.coupons().values().stream().map(CouponDiscount::userCouponUuid).toList());
+        priced.reservations());
     return save(order, priced.coupons());
   }
 
@@ -87,17 +88,22 @@ public class OrderCreateFacade {
     Map<ProductOptionRef, ProductInfo> products = loadProducts(command);
     List<OrderShop> shops = new ArrayList<>();
     Map<UUID, CouponDiscount> coupons = new HashMap<>();
+    List<CouponReservation> reservations = new ArrayList<>();
     for (ShopCommand shopCommand : command.shops()) {
       ShopInfo shop = loadShop(shopCommand.shopUuid());
       List<OrderLine> lines = toLines(shopCommand, products);
-      Optional<CouponDiscount> coupon = quote(accountUuid, shopCommand,
-          orderPricingService.productAmount(lines));
+      long productAmount = orderPricingService.productAmount(lines);
+      Optional<CouponDiscount> coupon = quote(accountUuid, shopCommand, productAmount);
       OrderShop orderShop = orderPricingService.priceShop(shop, shopCommand.deliveryRequest(),
           lines, coupon.map(CouponDiscount::discountAmount).orElse(0L));
       shops.add(orderShop);
-      coupon.ifPresent(discount -> coupons.put(orderShop.getOrderShopUuid(), discount));
+      coupon.ifPresent(discount -> {
+        coupons.put(orderShop.getOrderShopUuid(), discount);
+        reservations.add(new CouponReservation(discount.userCouponUuid(), shopCommand.shopUuid(),
+            productAmount));
+      });
     }
-    return new PricedOrder(shops, coupons);
+    return new PricedOrder(shops, coupons, reservations);
   }
 
   private Map<ProductOptionRef, ProductInfo> loadProducts(OrderCreateCommand command) {
@@ -189,6 +195,7 @@ public class OrderCreateFacade {
     }
   }
 
-  private record PricedOrder(List<OrderShop> shops, Map<UUID, CouponDiscount> coupons) {
+  private record PricedOrder(List<OrderShop> shops, Map<UUID, CouponDiscount> coupons,
+      List<CouponReservation> reservations) {
   }
 }
