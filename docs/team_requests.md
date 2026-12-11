@@ -52,6 +52,13 @@
 | PR-8 | P1 | 장바구니 테이블 정리(`Untitled`, `Untitled2` → 정식 이름), 장바구니 항목에 **`purchase_channel`**, **`source_content_uuid`** 저장 | 장바구니 주문도 상품별 구매 경로(라이브/숏폼/상품페이지)를 주문에 넘기기 위함 |
 | PR-9 | P1 | 예약 `expires_at`은 결제 만료(15분)보다 **길게** (예: 30분) | 결제 만료 → 주문 취소 → 해제가 정상 경로. 예약 만료는 최종 안전장치 |
 
+**[order 구현 형식]** order의 Feign 클라이언트는 아래 형식으로 호출한다 (PR-2).
+
+| API | 요청 | 응답 |
+|---|---|---|
+| `POST /internal/stocks/reserve` | `{ "orderUuid", "items": [ { "productUuid", "optionCombinationUuid", "quantity" } ] }` (옵션 없는 상품은 `optionCombinationUuid`가 null) | 성공 200, 하나라도 재고가 부족하면 전체 실패 409 |
+| `POST /internal/stocks/release` | `{ "orderUuid" }` | 성공 200. 이미 해제했거나 예약이 없어도 200 |
+
 **[회신]**
 - 옵션 없는 상품에도 **기본 옵션조합이 항상 생기는지** (생기면 주문의 `option_combination_uuid`를 NOT NULL로 변경)
 - 배송비 정책 소유 (PR-5)

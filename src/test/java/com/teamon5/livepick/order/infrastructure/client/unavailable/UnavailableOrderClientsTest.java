@@ -27,8 +27,6 @@ class UnavailableOrderClientsTest {
     return Stream.of(
         () -> new UnavailableProductClient().getProducts(List.of()),
         () -> new UnavailableAddressClient().findAddress(id, id),
-        () -> new UnavailableAddressClient().findDefaultAddress(id),
-        () -> new UnavailableStockClient().reserve(id, List.of()),
-        () -> new UnavailableStockClient().release(id));
+        () -> new UnavailableAddressClient().findDefaultAddress(id));
   }
 }
