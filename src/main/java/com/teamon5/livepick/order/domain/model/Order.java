@@ -71,7 +71,15 @@ public class Order {
   public static Order create(UUID accountUuid, String idempotencyKey, String orderNumber,
       OrderSource orderSource, String ordererName, Receiver receiver, List<OrderShop> shops,
       LocalDateTime now) {
-    Order order = new Order(UUID.randomUUID(), orderNumber, accountUuid, idempotencyKey,
+    return create(UUID.randomUUID(), accountUuid, idempotencyKey, orderNumber, orderSource,
+        ordererName, receiver, shops, now);
+  }
+
+  // 주문 저장 전에 외부 예약을 이 orderUuid로 먼저 잡을 때 쓴다.
+  public static Order create(UUID orderUuid, UUID accountUuid, String idempotencyKey,
+      String orderNumber, OrderSource orderSource, String ordererName, Receiver receiver,
+      List<OrderShop> shops, LocalDateTime now) {
+    Order order = new Order(orderUuid, orderNumber, accountUuid, idempotencyKey,
         orderSource, ordererName, receiver, shops, now);
     order.status = OrderStatus.CREATED;
     return order;

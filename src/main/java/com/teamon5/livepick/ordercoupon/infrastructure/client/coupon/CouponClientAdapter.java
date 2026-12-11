@@ -2,12 +2,12 @@ package com.teamon5.livepick.ordercoupon.infrastructure.client.coupon;
 
 import com.msa.common.core.error.BusinessException;
 import com.msa.common.core.error.CommonErrorCode;
-import com.msa.common.web.response.ApiResponse;
 import com.teamon5.livepick.ordercoupon.application.client.CouponClient;
 import com.teamon5.livepick.ordercoupon.application.client.dto.CouponQuote;
 import com.teamon5.livepick.ordercoupon.application.dto.CouponReservation;
 import com.teamon5.livepick.ordercoupon.domain.exception.OrderCouponErrorCode;
 import feign.FeignException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -26,33 +26,29 @@ public class CouponClientAdapter implements CouponClient {
 
   private final CouponFeignClient couponFeignClient;
 
+  // coupon-service는 쿠폰 하나씩 예약한다. 중간에 실패하면 호출한 쪽이 주문의 예약을 해제한다.
   @Override
-  public CouponQuote quote(UUID accountUuid, UUID userCouponUuid, UUID shopUuid,
-      long orderAmount) {
-    ApiResponse<CouponQuoteResponse> response;
+  public List<CouponQuote> reserve(UUID orderUuid, UUID accountUuid,
+      List<CouponReservation> coupons) {
+    List<CouponQuote> quotes = new ArrayList<>();
+    for (CouponReservation coupon : coupons) {
+      quotes.add(reserve(orderUuid, accountUuid, coupon));
+    }
+    return quotes;
+  }
+
+  private CouponQuote reserve(UUID orderUuid, UUID accountUuid, CouponReservation coupon) {
+    CouponReserveResponse response;
     try {
-      response = couponFeignClient.quote(userCouponUuid,
-          new CouponQuoteRequest(accountUuid, shopUuid, orderAmount)).getBody();
+      response = couponFeignClient.reserve(coupon.userCouponUuid(), new CouponReserveRequest(
+          orderUuid, accountUuid, coupon.shopUuid(), coupon.orderAmount())).getBody();
     } catch (FeignException e) {
       throw translate(e);
     }
-    if (response == null || response.data() == null) {
+    if (response == null || response.discountAmount() == null) {
       throw new BusinessException(CommonErrorCode.EXTERNAL_SERVICE_ERROR);
     }
-    return response.data().toQuote(userCouponUuid);
-  }
-
-  // coupon-service는 쿠폰 하나씩 예약한다. 중간에 실패하면 호출한 쪽이 주문의 예약을 해제한다.
-  @Override
-  public void reserve(UUID orderUuid, UUID accountUuid, List<CouponReservation> coupons) {
-    for (CouponReservation coupon : coupons) {
-      try {
-        couponFeignClient.reserve(coupon.userCouponUuid(), new CouponReserveRequest(orderUuid,
-            accountUuid, coupon.shopUuid(), coupon.orderAmount()));
-      } catch (FeignException e) {
-        throw translate(e);
-      }
-    }
+    return response.toQuote(coupon.userCouponUuid());
   }
 
   @Override

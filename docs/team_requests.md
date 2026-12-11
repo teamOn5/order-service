@@ -56,8 +56,8 @@
 
 | API | 요청 | 응답 |
 |---|---|---|
-| `POST /internal/stocks/reserve` | `{ "orderUuid", "items": [ { "productUuid", "optionCombinationUuid", "quantity" } ] }` (옵션 없는 상품은 `optionCombinationUuid`가 null) | `ApiResponse` 형식. 성공 200, 하나라도 재고가 부족하면 전체 실패 409 |
-| `POST /internal/stocks/release` | `{ "orderUuid" }` | `ApiResponse` 형식. 성공 200. 이미 해제했거나 예약이 없어도 200 |
+| `POST /internal/stocks/reserve` | `{ "orderUuid", "items": [ { "productUuid", "optionCombinationUuid", "quantity" } ] }` (옵션 없는 상품은 `optionCombinationUuid`가 null) | 본문 없음. 성공 200, 하나라도 재고가 부족하면 전체 실패 409 |
+| `POST /internal/stocks/release` | `{ "orderUuid" }` | 본문 없음. 성공 200. 이미 해제했거나 예약이 없어도 200 |
 
 **[회신]**
 - 옵션 없는 상품에도 **기본 옵션조합이 항상 생기는지** (생기면 주문의 `option_combination_uuid`를 NOT NULL로 변경)
@@ -97,12 +97,12 @@
 | CP-7 | P1 | `OrderPaid`(confirm) / `OrderCanceled`(`wasPaid`로 해제·복원 구분) 구독 | 이벤트 계약 2-2, 2-4 |
 | CP-8 | P1 | 예약 만료 시각 (결제 만료 15분보다 길게, 예: 30분) | 최종 안전장치 |
 
-**[order 구현 형식]** order의 Feign 클라이언트는 아래 형식으로 호출한다. 예약은 coupon-service#65 형식이고, 나머지 둘은 요청이다.
+**[order 구현 형식]** order의 Feign 클라이언트는 아래 형식으로 호출한다. 예약은 coupon-service#68 `InternalUserCouponReservationController` 형식이고, 해제는 요청이다. 응답 본문은 `ApiResponse`로 감싸지 않는다. quote(CP-2)가 없어 지금은 호출하지 않고 예약 응답의 `discountAmount`로 주문 금액을 계산한다. 쿠폰 이름·정책은 임시 값(이름 "쿠폰", 할인액만큼의 정액)으로 저장한다.
 
 | API | 요청 | 응답 |
 |---|---|---|
-| `POST /internal/v1/user-coupons/{userCouponId}/reservations` | `{ "orderId", "userId", "shopId", "orderAmount" }` | 200. 에러 코드는 coupon-service#65 그대로 |
-| `POST /internal/v1/user-coupons/{userCouponId}/quote` (CP-2) | `{ "userId", "shopId", "orderAmount" }` | `ApiResponse` data: `couponId`, `couponName`, `couponDescription`, `discountType`(`FIXED`·`PERCENT`), `fixedDiscountAmount`, `discountRate`, `maxDiscountAmount`, `minimumOrderAmount`, `discountAmount`. 쓸 수 없으면 예약과 같은 에러 코드 |
+| `POST /internal/v1/user-coupons/{userCouponId}/reservations` | `{ "orderId", "userId", "shopId", "orderAmount" }` | 200, 본문 `userCouponId`, `status`, `discountAmount`, `reservedAt`. 에러 코드는 coupon-service#65 그대로 |
+| (미사용) `POST /internal/v1/user-coupons/{userCouponId}/quote` (CP-2) | `{ "userId", "shopId", "orderAmount" }` | 본문: `couponId`, `couponName`, `couponDescription`, `discountType`(`FIXED`·`PERCENT`), `fixedDiscountAmount`, `discountRate`, `maxDiscountAmount`, `minimumOrderAmount`, `discountAmount`. 쓸 수 없으면 예약과 같은 에러 코드 |
 | `POST /internal/v1/user-coupons/reservations/release` (CP-1) | `{ "orderId" }` | 주문의 예약을 모두 해제하고 200. 예약이 없어도 200 |
 
 **[회신]** 내부 API 경로·요청/응답 초안, 부분 취소 시 쿠폰 복원 정책(쇼핑몰 최소주문금액 미달 시 등)

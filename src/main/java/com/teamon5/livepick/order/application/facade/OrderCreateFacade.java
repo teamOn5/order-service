@@ -27,11 +27,11 @@ import com.teamon5.livepick.order.domain.model.OrderShop;
 import com.teamon5.livepick.order.domain.model.Receiver;
 import com.teamon5.livepick.ordercoupon.application.dto.CouponDiscount;
 import com.teamon5.livepick.ordercoupon.application.dto.CouponReservation;
-import com.teamon5.livepick.ordercoupon.application.service.OrderCouponReservationService;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -50,7 +50,6 @@ public class OrderCreateFacade {
   private final OrderCommandService orderCommandService;
   private final OrderPricingService orderPricingService;
   private final OrderReservationService orderReservationService;
-  private final OrderCouponReservationService orderCouponReservationService;
   private final ShopClient shopClient;
   private final ProductClient productClient;
   private final AddressClient addressClient;
@@ -65,12 +64,23 @@ public class OrderCreateFacade {
       return new OrderCreateResult(existing.get(), false);
     }
     Receiver receiver = resolveReceiver(accountUuid, command.addressUuid());
-    PricedOrder priced = price(accountUuid, command);
-    LocalDateTime now = LocalDateTime.now();
-    Order order = Order.create(accountUuid, idempotencyKey, OrderNumbers.next(now),
-        command.orderSource(), null, receiver, priced.shops(), now);
-    orderReservationService.reserve(order.getOrderUuid(), accountUuid, stockItems(order),
-        priced.reservations());
+    List<ShopDraft> drafts = draft(command);
+    List<CouponReservation> reservations = couponReservations(drafts);
+    // 쿠폰 할인액은 예약 응답으로 받으므로 주문 ID를 먼저 정하고 예약한 뒤 금액을 계산한다.
+    UUID orderUuid = UUID.randomUUID();
+    List<CouponDiscount> discounts = orderReservationService.reserve(orderUuid, accountUuid,
+        stockItems(drafts), reservations);
+    Order order;
+    PricedOrder priced;
+    try {
+      priced = price(drafts, discounts);
+      LocalDateTime now = LocalDateTime.now();
+      order = Order.create(orderUuid, accountUuid, idempotencyKey, OrderNumbers.next(now),
+          command.orderSource(), null, receiver, priced.shops(), now);
+    } catch (RuntimeException e) {
+      orderReservationService.releaseAll(orderUuid, !reservations.isEmpty());
+      throw e;
+    }
     return save(order, priced.coupons());
   }
 
@@ -84,26 +94,42 @@ public class OrderCreateFacade {
         info.address(), info.addressDetail(), info.addressAlias(), info.addressUuid());
   }
 
-  private PricedOrder price(UUID accountUuid, OrderCreateCommand command) {
+  private List<ShopDraft> draft(OrderCreateCommand command) {
     Map<ProductOptionRef, ProductInfo> products = loadProducts(command);
-    List<OrderShop> shops = new ArrayList<>();
-    Map<UUID, CouponDiscount> coupons = new HashMap<>();
-    List<CouponReservation> reservations = new ArrayList<>();
+    List<ShopDraft> drafts = new ArrayList<>();
     for (ShopCommand shopCommand : command.shops()) {
       ShopInfo shop = loadShop(shopCommand.shopUuid());
       List<OrderLine> lines = toLines(shopCommand, products);
-      long productAmount = orderPricingService.productAmount(lines);
-      Optional<CouponDiscount> coupon = quote(accountUuid, shopCommand, productAmount);
-      OrderShop orderShop = orderPricingService.priceShop(shop, shopCommand.deliveryRequest(),
-          lines, coupon.map(CouponDiscount::discountAmount).orElse(0L));
-      shops.add(orderShop);
-      coupon.ifPresent(discount -> {
-        coupons.put(orderShop.getOrderShopUuid(), discount);
-        reservations.add(new CouponReservation(discount.userCouponUuid(), shopCommand.shopUuid(),
-            productAmount));
-      });
+      drafts.add(new ShopDraft(shopCommand, shop, lines,
+          orderPricingService.productAmount(lines)));
     }
-    return new PricedOrder(shops, coupons, reservations);
+    return drafts;
+  }
+
+  private static List<CouponReservation> couponReservations(List<ShopDraft> drafts) {
+    return drafts.stream()
+        .filter(draft -> draft.command().userCouponUuid() != null)
+        .map(draft -> new CouponReservation(draft.command().userCouponUuid(),
+            draft.command().shopUuid(), draft.productAmount()))
+        .toList();
+  }
+
+  // discounts는 쿠폰을 쓴 쇼핑몰 순서대로 온다.
+  private PricedOrder price(List<ShopDraft> drafts, List<CouponDiscount> discounts) {
+    Iterator<CouponDiscount> discountIterator = discounts.iterator();
+    List<OrderShop> shops = new ArrayList<>();
+    Map<UUID, CouponDiscount> coupons = new HashMap<>();
+    for (ShopDraft draft : drafts) {
+      Optional<CouponDiscount> coupon = draft.command().userCouponUuid() == null
+          ? Optional.empty()
+          : Optional.of(discountIterator.next());
+      OrderShop orderShop = orderPricingService.priceShop(draft.shop(),
+          draft.command().deliveryRequest(), draft.lines(),
+          coupon.map(CouponDiscount::discountAmount).orElse(0L));
+      shops.add(orderShop);
+      coupon.ifPresent(discount -> coupons.put(orderShop.getOrderShopUuid(), discount));
+    }
+    return new PricedOrder(shops, coupons);
   }
 
   private Map<ProductOptionRef, ProductInfo> loadProducts(OrderCreateCommand command) {
@@ -145,21 +171,10 @@ public class OrderCreateFacade {
     return product;
   }
 
-  private Optional<CouponDiscount> quote(UUID accountUuid, ShopCommand shopCommand,
-      long productAmount) {
-    if (shopCommand.userCouponUuid() == null) {
-      return Optional.empty();
-    }
-    return Optional.of(orderCouponReservationService.quote(accountUuid,
-        shopCommand.userCouponUuid(), shopCommand.shopUuid(), productAmount));
-  }
-
-  private static List<StockItem> stockItems(Order order) {
-    return order.getShops().stream()
-        .flatMap(shop -> shop.getItems().stream())
-        .map(item -> new StockItem(
-            new ProductOptionRef(item.getProductUuid(), item.getOptionCombinationUuid()),
-            item.getQuantity()))
+  private static List<StockItem> stockItems(List<ShopDraft> drafts) {
+    return drafts.stream()
+        .flatMap(draft -> draft.lines().stream())
+        .map(line -> new StockItem(line.item().ref(), line.item().quantity()))
         .toList();
   }
 
@@ -196,7 +211,10 @@ public class OrderCreateFacade {
     }
   }
 
-  private record PricedOrder(List<OrderShop> shops, Map<UUID, CouponDiscount> coupons,
-      List<CouponReservation> reservations) {
+  private record ShopDraft(ShopCommand command, ShopInfo shop, List<OrderLine> lines,
+      long productAmount) {
+  }
+
+  private record PricedOrder(List<OrderShop> shops, Map<UUID, CouponDiscount> coupons) {
   }
 }

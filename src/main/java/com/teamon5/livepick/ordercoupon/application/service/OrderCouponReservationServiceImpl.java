@@ -15,15 +15,11 @@ public class OrderCouponReservationServiceImpl implements OrderCouponReservation
   private final CouponClient couponClient;
 
   @Override
-  public CouponDiscount quote(UUID accountUuid, UUID userCouponUuid, UUID shopUuid,
-      long orderAmount) {
-    return CouponDiscount.from(
-        couponClient.quote(accountUuid, userCouponUuid, shopUuid, orderAmount));
-  }
-
-  @Override
-  public void reserve(UUID orderUuid, UUID accountUuid, List<CouponReservation> coupons) {
-    couponClient.reserve(orderUuid, accountUuid, coupons);
+  public List<CouponDiscount> reserve(UUID orderUuid, UUID accountUuid,
+      List<CouponReservation> coupons) {
+    return couponClient.reserve(orderUuid, accountUuid, coupons).stream()
+        .map(CouponDiscount::from)
+        .toList();
   }
 
   @Override
