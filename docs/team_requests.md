@@ -51,6 +51,7 @@
 | PR-7 | P1 | `OrderCanceled` 구독 → `wasPaid=false`면 예약 해제, `true`면 재고 복원 | 이벤트 계약 2-4. **`OrderCancelRequested`에는 반응하지 않음** |
 | PR-8 | P1 | 장바구니 테이블 정리(`Untitled`, `Untitled2` → 정식 이름), 장바구니 항목에 **`purchase_channel`**, **`source_content_uuid`** 저장 | 장바구니 주문도 상품별 구매 경로(라이브/숏폼/상품페이지)를 주문에 넘기기 위함 |
 | PR-9 | P1 | 예약 `expires_at`은 결제 만료(15분)보다 **길게** (예: 30분) | 결제 만료 → 주문 취소 → 해제가 정상 경로. 예약 만료는 최종 안전장치 |
+| PR-10 | **P0** | 주문용 상품 조회 내부 API: `(productUuid, optionCombinationUuid)` 여러 건을 한 번에 받아 옵션별 **정가·판매가**(옵션 추가금 반영), 주문 가능 여부, 옵션명, 대표 이미지, `shop_uuid` 반환 | 현재 `/internal/v1/products`는 최저가·최고가만 있어 주문 금액을 계산할 수 없다. 이 API가 생기면 order의 상품 조회·재고 예약을 실제 호출로 바꾼다(O-28 제외 범위) |
 
 **[order 구현 형식]** order의 Feign 클라이언트는 아래 형식으로 호출한다 (PR-2).
 
