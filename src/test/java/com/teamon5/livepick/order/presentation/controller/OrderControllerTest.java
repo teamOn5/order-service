@@ -28,6 +28,7 @@ import com.teamon5.livepick.order.domain.model.OrderShop;
 import com.teamon5.livepick.order.domain.model.ProductSnapshot;
 import com.teamon5.livepick.order.domain.model.PurchaseSource;
 import com.teamon5.livepick.order.domain.model.Receiver;
+import com.teamon5.livepick.order.domain.model.Shipment;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -115,7 +116,26 @@ class OrderControllerTest {
         .andExpect(jsonPath("$.data.shops[0].items[0].productName").value("상품"))
         .andExpect(jsonPath("$.data.coupons[0].orderShopId").value(orderShopUuid.toString()))
         .andExpect(jsonPath("$.data.coupons[0].fixedDiscountAmount").value(500))
-        .andExpect(jsonPath("$.data.coupons[0].discountAmount").value(500));
+        .andExpect(jsonPath("$.data.coupons[0].discountAmount").value(500))
+        .andExpect(jsonPath("$.data.shops[0].courierCompany").doesNotExist())
+        .andExpect(jsonPath("$.data.shops[0].shippedAt").doesNotExist());
+  }
+
+  @Test
+  void 발송한_주문은_택배사_송장번호_발송_배송완료_시각을_응답한다() throws Exception {
+    Order order = order(DeliveryStatus.DELIVERED, new Shipment("CJ", "123456789012",
+        NOW.plusDays(1), NOW.plusDays(2)));
+    when(service.getMyOrder(ACCOUNT, order.getOrderUuid()))
+        .thenReturn(new OrderDetail(order, List.of()));
+
+    mockMvc.perform(get("/api/v1/orders/{orderId}", order.getOrderUuid())
+            .header("X-Account-Id", ACCOUNT))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.shops[0].deliveryStatus").value("DELIVERED"))
+        .andExpect(jsonPath("$.data.shops[0].courierCompany").value("CJ"))
+        .andExpect(jsonPath("$.data.shops[0].trackingNumber").value("123456789012"))
+        .andExpect(jsonPath("$.data.shops[0].shippedAt").value("2026-12-05T10:00:00"))
+        .andExpect(jsonPath("$.data.shops[0].deliveredAt").value("2026-12-06T10:00:00"));
   }
 
   @Test
@@ -138,11 +158,15 @@ class OrderControllerTest {
   }
 
   private Order order() {
+    return order(DeliveryStatus.BEFORE_PAYMENT, Shipment.NONE);
+  }
+
+  private Order order(DeliveryStatus deliveryStatus, Shipment shipment) {
     OrderItem item = OrderItem.restore(30L, UUID.randomUUID(), UUID.randomUUID(), null, null,
         PurchaseSource.productPage(), new ProductSnapshot("상품", null, null, null), 10_000L,
         10_000L, 2, 0L, OrderItemStatus.ORDERED);
     OrderShop shop = OrderShop.restore(20L, UUID.randomUUID(), UUID.randomUUID(), "쇼핑몰", null,
-        0L, null, null, DeliveryStatus.BEFORE_PAYMENT, List.of(item));
+        0L, null, null, deliveryStatus, shipment, List.of(item));
     return Order.restore(10L, UUID.randomUUID(), "ORD1", ACCOUNT, "idem", OrderSource.DIRECT,
         OrderStatus.CREATED, null, null, null, 0L, null,
         new Receiver("홍길동", "010", "06236", "서울", null, null, null), List.of(shop), NOW,
