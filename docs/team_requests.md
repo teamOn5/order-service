@@ -97,6 +97,14 @@
 | CP-7 | P1 | `OrderPaid`(confirm) / `OrderCanceled`(`wasPaid`로 해제·복원 구분) 구독 | 이벤트 계약 2-2, 2-4 |
 | CP-8 | P1 | 예약 만료 시각 (결제 만료 15분보다 길게, 예: 30분) | 최종 안전장치 |
 
+**[order 구현 형식]** order의 Feign 클라이언트는 아래 형식으로 호출한다. 예약은 coupon-service#65 형식이고, 나머지 둘은 요청이다.
+
+| API | 요청 | 응답 |
+|---|---|---|
+| `POST /internal/v1/user-coupons/{userCouponId}/reservations` | `{ "orderId", "userId", "shopId", "orderAmount" }` | 200. 에러 코드는 coupon-service#65 그대로 |
+| `POST /internal/v1/user-coupons/{userCouponId}/quote` (CP-2) | `{ "userId", "shopId", "orderAmount" }` | `ApiResponse` data: `couponId`, `couponName`, `couponDescription`, `discountType`(`FIXED`·`PERCENT`), `fixedDiscountAmount`, `discountRate`, `maxDiscountAmount`, `minimumOrderAmount`, `discountAmount`. 쓸 수 없으면 예약과 같은 에러 코드 |
+| `POST /internal/v1/user-coupons/reservations/release` (CP-1) | `{ "orderId" }` | 주문의 예약을 모두 해제하고 200. 예약이 없어도 200 |
+
 **[회신]** 내부 API 경로·요청/응답 초안, 부분 취소 시 쿠폰 복원 정책(쇼핑몰 최소주문금액 미달 시 등)
 
 ---
