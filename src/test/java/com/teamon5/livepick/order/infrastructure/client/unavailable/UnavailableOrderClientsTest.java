@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.msa.common.core.error.BusinessException;
 import com.msa.common.core.error.CommonErrorCode;
 import java.util.List;
-import java.util.UUID;
 import java.util.stream.Stream;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -23,10 +22,6 @@ class UnavailableOrderClientsTest {
   }
 
   static Stream<ThrowingCallable> calls() {
-    UUID id = UUID.randomUUID();
-    return Stream.of(
-        () -> new UnavailableProductClient().getProducts(List.of()),
-        () -> new UnavailableAddressClient().findAddress(id, id),
-        () -> new UnavailableAddressClient().findDefaultAddress(id));
+    return Stream.of(() -> new UnavailableProductClient().getProducts(List.of()));
   }
 }

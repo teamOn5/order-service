@@ -50,6 +50,7 @@
 | O-25 | 7. 연동·운영 | feat : common-auth 적용과 X-Internal-Token·경로 권한 검증 | - | GW-2 | 진행 | #166 |
 | O-26 | 7. 연동·운영 | feat : 재고·쿠폰 예약 Feign 클라이언트 연동 | O-11·12 | PR-2, CP-1·2, coupon-service#65 | 완료 | #168 |
 | O-27 | 7. 연동·운영 | feat : 쿠폰 예약 해제 후 결제 완료 시 주문 시스템 취소 | O-17·26 | common-event 1.8.0 | 진행 | #172 |
+| O-28 | 7. 연동·운영 | feat : 쇼핑몰·판매자 권한·배송지 실제 Feign 연동 | O-10·19 | SH-1·5, US-1 | 진행 | #188 |
 
 권장 착수 순서: 0단계(O-01~03) → 1단계(O-04~07) → 2단계 조회(O-08·09) → 3단계 생성(타 팀 API는 local 대체 구현으로 먼저) → 4~6단계.
 
@@ -428,3 +429,17 @@ gateway-server에 주문 API 라우팅을 추가한다. (gateway-server 저장�
 - live-service #36과 같은 방식이다.
 - 진행 상황: 구매자(`/api/v1/orders/**`) 라우트와 Swagger 카탈로그(`/api/order/v3/api-docs`)는 gateway-server develop에 있다. 판매자 라우트는 gateway-server#3으로 추가한다. 결제 라우트는 결제 API 경로 확정 후 추가한다(P-16).
 - 판매자 경로와 다른 서비스 판매자 경로(`/api/v1/seller/shops/*/lives/**` 등)가 겹치지 않는지 확인한다.
+
+### O-28 · feat : 쇼핑몰·판매자 권한·배송지 실제 Feign 연동
+
+#### summary
+쿠폰 연동 테스트(#177·#181) 때문에 모든 프로필에서 켜 둔 쇼핑몰·판매자 권한·배송지 고정 구현을 `local` 전용으로 되돌리고, 나머지 프로필은 shop-service·user-service 내부 API를 부른다.
+
+#### changes
+- `ShopClientAdapter`, `ShopAuthorizationClientAdapter`를 `!local` 빈으로 등록, `LocalShopClient`·`LocalShopAuthorizationClient`는 `local` 전용
+- user-service 배송지 내부 API(`/internal/users/{accountUuid}/addresses/{addressUuid}`, `/default`) Feign 클라이언트와 `AddressClientAdapter` 추가. 404는 배송지 없음, 그 밖의 실패는 502. `LocalAddressClient`는 `local` 전용, `UnavailableAddressClient` 삭제
+
+#### background
+- 판매자 권한 확인이 항상 `OWNER`라 누구나 다른 쇼핑몰 주문을 조회·취소·발송 처리할 수 있던 문제를 막는다.
+- 제외: 상품 조회·재고 예약. product 내부 API에 옵션별 정가·판매가가 없어(PR-10) 상품은 고정 구현을 유지하고, 고정 상품 ID로는 실제 재고 예약이 실패하므로 재고 호출도 상품 연동 때 함께 켠다. 쇼핑몰 소속 확인 생략(#181)도 그때 되돌린다.
+- 쇼핑몰 응답에 로고·배송비 정책이 없어 배송비는 0원으로 계산된다(SH-1·SH-2).

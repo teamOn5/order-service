@@ -12,7 +12,7 @@ public interface ShopFeignClient {
   @GetMapping("/api/v1/internal/shops/{shopUuid}")
   ResponseEntity<ShopInternalResponse> getShop(@PathVariable("shopUuid") String shopUuid);
 
-  // live-service와 같은 계약이다. shop-service에 아직 없다(team_requests SH-5).
+  // live-service와 같은 계약이다. 관리자가 아니면 403, 쇼핑몰이 없으면 404로 응답한다.
   @GetMapping("/api/v1/internal/shops/{shopUuid}/admins/{accountUuid}/permissions")
   ResponseEntity<ShopPermissionResponse> getAdminPermission(
       @PathVariable("shopUuid") String shopUuid, @PathVariable("accountUuid") String accountUuid);

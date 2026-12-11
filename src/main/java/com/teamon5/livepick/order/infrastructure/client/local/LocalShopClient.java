@@ -6,14 +6,13 @@ import com.teamon5.livepick.order.application.client.dto.ShopInfo;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-// import org.springframework.context.annotation.Profile;
+import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 // shop-service 없이 로컬에서 주문 흐름을 확인하기 위한 고정 응답이다.
-// 쿠폰 연동 테스트용 임시 변경: shop-service 대신 local 외 프로필에서도 고정값을 쓴다.
 // 쿠폰 연동 테스트용 임시 변경: 요청한 쇼핑몰이 고정 쇼핑몰이 아니면 그 ID의 영업 중인 쇼핑몰로 본다.
 @Component
-// @Profile("local")
+@Profile("local")
 public class LocalShopClient implements ShopClient {
 
   public static final UUID ACTIVE_SHOP = UUID.fromString("22222222-2222-4222-8222-222222222222");
