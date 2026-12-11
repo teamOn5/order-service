@@ -2,6 +2,7 @@ package com.teamon5.livepick.ordercoupon.infrastructure.client.coupon;
 
 import com.msa.common.core.error.BusinessException;
 import com.msa.common.core.error.CommonErrorCode;
+import com.msa.common.web.response.ApiResponse;
 import com.teamon5.livepick.ordercoupon.application.client.CouponClient;
 import com.teamon5.livepick.ordercoupon.application.client.dto.CouponQuote;
 import com.teamon5.livepick.ordercoupon.application.dto.CouponReservation;
@@ -28,7 +29,7 @@ public class CouponClientAdapter implements CouponClient {
   @Override
   public CouponQuote quote(UUID accountUuid, UUID userCouponUuid, UUID shopUuid,
       long orderAmount) {
-    CouponQuoteResponse response;
+    ApiResponse<CouponQuoteResponse> response;
     try {
       response = couponFeignClient.quote(userCouponUuid,
           new CouponQuoteRequest(accountUuid, shopUuid, orderAmount));

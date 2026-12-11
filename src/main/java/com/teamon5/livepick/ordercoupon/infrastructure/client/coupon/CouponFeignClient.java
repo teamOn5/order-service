@@ -1,5 +1,6 @@
 package com.teamon5.livepick.ordercoupon.infrastructure.client.coupon;
 
+import com.msa.common.web.response.ApiResponse;
 import java.util.UUID;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -12,13 +13,13 @@ import org.springframework.web.bind.annotation.RequestBody;
 public interface CouponFeignClient {
 
   @PostMapping("/internal/v1/user-coupons/{userCouponId}/quote")
-  CouponQuoteResponse quote(@PathVariable("userCouponId") UUID userCouponId,
+  ApiResponse<CouponQuoteResponse> quote(@PathVariable("userCouponId") UUID userCouponId,
       @RequestBody CouponQuoteRequest request);
 
   @PostMapping("/internal/v1/user-coupons/{userCouponId}/reservations")
-  void reserve(@PathVariable("userCouponId") UUID userCouponId,
+  ApiResponse<Void> reserve(@PathVariable("userCouponId") UUID userCouponId,
       @RequestBody CouponReserveRequest request);
 
   @PostMapping("/internal/v1/user-coupons/reservations/release")
-  void release(@RequestBody CouponReleaseRequest request);
+  ApiResponse<Void> release(@RequestBody CouponReleaseRequest request);
 }

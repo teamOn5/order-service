@@ -12,6 +12,7 @@ import static org.mockito.Mockito.when;
 import com.msa.common.core.error.BusinessException;
 import com.msa.common.core.error.CommonErrorCode;
 import com.msa.common.core.error.ErrorCode;
+import com.msa.common.web.response.ApiResponse;
 import com.teamon5.livepick.ordercoupon.application.client.dto.CouponQuote;
 import com.teamon5.livepick.ordercoupon.application.dto.CouponReservation;
 import com.teamon5.livepick.ordercoupon.domain.enums.DiscountType;
@@ -70,7 +71,7 @@ class CouponClientAdapterTest {
   void 할인_계산_응답을_쿠폰_스냅샷으로_바꾼다() {
     UUID coupon = UUID.randomUUID();
     when(feignClient.quote(FIRST, new CouponQuoteRequest(ACCOUNT, SHOP, 40_000L)))
-        .thenReturn(new CouponQuoteResponse(new CouponQuoteResponse.Data(coupon, "5천원 할인", null,
+        .thenReturn(ApiResponse.ok(new CouponQuoteResponse(coupon, "5천원 할인", null,
             DiscountType.FIXED, new BigDecimal("5000.00"), null, null,
             new BigDecimal("30000.00"), new BigDecimal("5000.00"))));
 

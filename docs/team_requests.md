@@ -56,8 +56,8 @@
 
 | API | 요청 | 응답 |
 |---|---|---|
-| `POST /internal/stocks/reserve` | `{ "orderUuid", "items": [ { "productUuid", "optionCombinationUuid", "quantity" } ] }` (옵션 없는 상품은 `optionCombinationUuid`가 null) | 성공 200, 하나라도 재고가 부족하면 전체 실패 409 |
-| `POST /internal/stocks/release` | `{ "orderUuid" }` | 성공 200. 이미 해제했거나 예약이 없어도 200 |
+| `POST /internal/stocks/reserve` | `{ "orderUuid", "items": [ { "productUuid", "optionCombinationUuid", "quantity" } ] }` (옵션 없는 상품은 `optionCombinationUuid`가 null) | `ApiResponse` 형식. 성공 200, 하나라도 재고가 부족하면 전체 실패 409 |
+| `POST /internal/stocks/release` | `{ "orderUuid" }` | `ApiResponse` 형식. 성공 200. 이미 해제했거나 예약이 없어도 200 |
 
 **[회신]**
 - 옵션 없는 상품에도 **기본 옵션조합이 항상 생기는지** (생기면 주문의 `option_combination_uuid`를 NOT NULL로 변경)
