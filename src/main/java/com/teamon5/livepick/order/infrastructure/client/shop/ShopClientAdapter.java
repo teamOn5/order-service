@@ -9,11 +9,12 @@ import feign.FeignException;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
-import org.springframework.context.annotation.Profile;
-import org.springframework.stereotype.Component;
+// import org.springframework.context.annotation.Profile;
+// import org.springframework.stereotype.Component;
 
-@Component
-@Profile("!local")
+// 쿠폰 연동 테스트용 임시 변경: 고정값 구현(local 패키지)을 쓰는 동안 빈으로 등록하지 않는다.
+// @Component
+// @Profile("!local")
 @RequiredArgsConstructor
 public class ShopClientAdapter implements ShopClient {
 
