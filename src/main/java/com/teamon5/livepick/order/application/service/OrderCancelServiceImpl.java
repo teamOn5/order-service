@@ -60,13 +60,25 @@ public class OrderCancelServiceImpl implements OrderCancelService {
   @Override
   @Transactional
   public void requestCouponReleasedCancel(UUID orderUuid) {
+    requestSystemCancel(orderUuid, CancelReason.COUPON_RESERVATION_RELEASED,
+        OrderEventPayloads::couponReleasedCancelRequested);
+  }
+
+  @Override
+  @Transactional
+  public void requestInventoryReleasedCancel(UUID orderUuid) {
+    requestSystemCancel(orderUuid, CancelReason.INVENTORY_RESERVATION_RELEASED,
+        OrderEventPayloads::inventoryReleasedCancelRequested);
+  }
+
+  private void requestSystemCancel(UUID orderUuid, CancelReason reason,
+      BiFunction<Order, LocalDateTime, OrderCancelRequestedEvent> eventFactory) {
     Optional<Order> found = orderRepository.findByOrderUuid(orderUuid);
     if (found.isEmpty()) {
-      log.error("쿠폰 예약 해제 취소 대상 주문이 없어 건너뜁니다. orderUuid={}", orderUuid);
+      log.error("시스템 취소 대상 주문이 없어 건너뜁니다. orderUuid={}", orderUuid);
       return;
     }
     Order order = found.get();
-    // 쿠폰이 여러 장이면 장마다 이벤트가 오므로 두 번째부터는 이미 취소 중이다.
     if (order.getStatus() == OrderStatus.CANCEL_REQUESTED
         || order.getStatus() == OrderStatus.CANCELED) {
       log.info("이미 취소 중이거나 취소된 주문이라 건너뜁니다. orderUuid={}, status={}", orderUuid,
@@ -74,16 +86,16 @@ public class OrderCancelServiceImpl implements OrderCancelService {
       return;
     }
     try {
-      order.requestCancel(UUID.randomUUID(), CancelReason.COUPON_RESERVATION_RELEASED);
+      order.requestCancel(UUID.randomUUID(), reason);
     } catch (BusinessException e) {
-      log.error("쿠폰 예약이 해제된 주문을 취소할 수 없어 건너뜁니다. 환불은 운영자가 처리해야 합니다."
+      log.error("예약이 해제된 주문을 취소할 수 없어 건너뜁니다. 환불은 운영자가 처리해야 합니다."
               + " orderUuid={}, status={}, error={}", orderUuid, order.getStatus(),
           e.getErrorCode().code());
       return;
     }
     Order saved = orderRepository.save(order);
     orderEventPublishService.publish(
-        OrderEventPayloads.couponReleasedCancelRequested(saved, LocalDateTime.now()));
+        eventFactory.apply(saved, LocalDateTime.now()));
   }
 
   private OrderCancelResult requestOnce(Supplier<Order> orderLoader, CancelReason reason,

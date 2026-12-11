@@ -16,4 +16,6 @@ public interface OrderCancelService {
   // 쿠폰 예약이 해제된 뒤 결제된 주문의 전체 취소를 시스템 사유로 요청한다. 호출한 쪽 트랜잭션에 참여한다.
   // 없는 주문, 이미 취소 중이거나 취소된 주문, 배송이 시작된 주문은 로그만 남기고 건너뛴다.
   void requestCouponReleasedCancel(UUID orderUuid);
+
+  void requestInventoryReleasedCancel(UUID orderUuid);
 }

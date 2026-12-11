@@ -5,5 +5,6 @@ public enum CancelReason {
   BUYER_REQUEST,
   SELLER_REQUEST,
   // 결제가 끝났을 때 쿠폰 예약이 이미 해제돼 있어 할인 근거가 사라진 주문이다.
-  COUPON_RESERVATION_RELEASED
+  COUPON_RESERVATION_RELEASED,
+  INVENTORY_RESERVATION_RELEASED
 }
