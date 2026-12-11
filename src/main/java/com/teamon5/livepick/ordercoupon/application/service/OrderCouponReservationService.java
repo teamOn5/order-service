@@ -1,6 +1,7 @@
 package com.teamon5.livepick.ordercoupon.application.service;
 
 import com.teamon5.livepick.ordercoupon.application.dto.CouponDiscount;
+import com.teamon5.livepick.ordercoupon.application.dto.CouponReservation;
 import java.util.List;
 import java.util.UUID;
 
@@ -11,7 +12,7 @@ public interface OrderCouponReservationService {
   CouponDiscount quote(UUID accountUuid, UUID userCouponUuid, UUID shopUuid, long orderAmount);
 
   // 전부 잡거나 전부 실패한다. 다른 주문이 잡은 쿠폰이면 COUPON_ALREADY_RESERVED(409)를 던진다.
-  void reserve(UUID orderUuid, UUID accountUuid, List<UUID> userCouponUuids);
+  void reserve(UUID orderUuid, UUID accountUuid, List<CouponReservation> coupons);
 
   void release(UUID orderUuid);
 }

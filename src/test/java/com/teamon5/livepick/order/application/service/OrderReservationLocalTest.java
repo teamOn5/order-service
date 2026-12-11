@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThatNoException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 
+import com.teamon5.livepick.ordercoupon.application.dto.CouponReservation;
 import com.msa.common.core.error.BusinessException;
 import com.teamon5.livepick.order.application.client.dto.ProductOptionRef;
 import com.teamon5.livepick.order.application.client.dto.StockItem;
@@ -13,6 +14,7 @@ import com.teamon5.livepick.ordercompensation.application.service.OrderCompensat
 import com.teamon5.livepick.ordercoupon.application.service.OrderCouponReservationServiceImpl;
 import com.teamon5.livepick.ordercoupon.domain.exception.OrderCouponErrorCode;
 import com.teamon5.livepick.ordercoupon.infrastructure.client.local.LocalCouponClient;
+import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -32,15 +34,21 @@ class OrderReservationLocalTest {
   @Test
   void 쿠폰_예약이_실패하면_잡았던_재고가_돌아온다() {
     reservationService.reserve(UUID.randomUUID(), ACCOUNT, List.of(),
-        List.of(LocalCouponClient.FIXED_5000));
+        coupons(LocalCouponClient.FIXED_5000));
 
     assertThatThrownBy(() -> reservationService.reserve(UUID.randomUUID(), ACCOUNT, ALL_KNIT,
-        List.of(LocalCouponClient.FIXED_5000)))
+        coupons(LocalCouponClient.FIXED_5000)))
         .isInstanceOf(BusinessException.class)
         .extracting("errorCode")
         .isEqualTo(OrderCouponErrorCode.COUPON_ALREADY_RESERVED);
 
     assertThatNoException().isThrownBy(() -> reservationService.reserve(UUID.randomUUID(),
         ACCOUNT, ALL_KNIT, List.of()));
+  }
+
+  private static List<CouponReservation> coupons(UUID... userCouponUuids) {
+    return Arrays.stream(userCouponUuids)
+        .map(uuid -> new CouponReservation(uuid, LocalCouponClient.ACTIVE_SHOP, 50_000L))
+        .toList();
   }
 }

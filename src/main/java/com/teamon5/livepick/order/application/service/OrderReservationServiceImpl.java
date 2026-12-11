@@ -3,6 +3,7 @@ package com.teamon5.livepick.order.application.service;
 import com.teamon5.livepick.order.application.client.StockClient;
 import com.teamon5.livepick.order.application.client.dto.StockItem;
 import com.teamon5.livepick.ordercompensation.application.service.OrderCompensationCommandService;
+import com.teamon5.livepick.ordercoupon.application.dto.CouponReservation;
 import com.teamon5.livepick.ordercoupon.application.service.OrderCouponReservationService;
 import java.util.List;
 import java.util.UUID;
@@ -23,15 +24,15 @@ public class OrderReservationServiceImpl implements OrderReservationService {
 
   @Override
   public void reserve(UUID orderUuid, UUID accountUuid, List<StockItem> stockItems,
-      List<UUID> userCouponUuids) {
+      List<CouponReservation> coupons) {
     stockClient.reserve(orderUuid, stockItems);
-    if (userCouponUuids.isEmpty()) {
+    if (coupons.isEmpty()) {
       return;
     }
     try {
-      orderCouponReservationService.reserve(orderUuid, accountUuid, userCouponUuids);
+      orderCouponReservationService.reserve(orderUuid, accountUuid, coupons);
     } catch (RuntimeException e) {
-      releaseStockOrRecord(orderUuid);
+      releaseAll(orderUuid, coupons.size() > 1);
       throw e;
     }
   }

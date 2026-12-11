@@ -1,6 +1,7 @@
 package com.teamon5.livepick.ordercoupon.application.client;
 
 import com.teamon5.livepick.ordercoupon.application.client.dto.CouponQuote;
+import com.teamon5.livepick.ordercoupon.application.dto.CouponReservation;
 import java.util.List;
 import java.util.UUID;
 
@@ -13,7 +14,7 @@ public interface CouponClient {
 
   // 전부 잡거나 전부 실패한다. 다른 주문이 잡은 쿠폰이 있으면 COUPON_ALREADY_RESERVED를 던진다.
   // 같은 orderUuid로 다시 요청하면 그대로 성공한다.
-  void reserve(UUID orderUuid, UUID accountUuid, List<UUID> userCouponUuids);
+  void reserve(UUID orderUuid, UUID accountUuid, List<CouponReservation> coupons);
 
   // 주문의 예약을 모두 해제한다. 이미 해제했거나 예약이 없어도 성공한다.
   void release(UUID orderUuid);

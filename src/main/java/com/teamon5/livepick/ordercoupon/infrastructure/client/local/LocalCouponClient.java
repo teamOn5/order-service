@@ -3,6 +3,7 @@ package com.teamon5.livepick.ordercoupon.infrastructure.client.local;
 import com.msa.common.core.error.BusinessException;
 import com.teamon5.livepick.ordercoupon.application.client.CouponClient;
 import com.teamon5.livepick.ordercoupon.application.client.dto.CouponQuote;
+import com.teamon5.livepick.ordercoupon.application.dto.CouponReservation;
 import com.teamon5.livepick.ordercoupon.domain.exception.OrderCouponErrorCode;
 import com.teamon5.livepick.ordercoupon.domain.model.DiscountPolicy;
 import java.math.BigDecimal;
@@ -59,11 +60,12 @@ public class LocalCouponClient implements CouponClient {
 
   @Override
   public synchronized void reserve(UUID orderUuid, UUID accountUuid,
-      List<UUID> userCouponUuids) {
+      List<CouponReservation> coupons) {
     if (reservations.containsKey(orderUuid)) {
       return;
     }
-    List<UUID> requested = userCouponUuids.stream().distinct().toList();
+    List<UUID> requested =
+        coupons.stream().map(CouponReservation::userCouponUuid).distinct().toList();
     requested.forEach(userCouponUuid -> {
       usableCoupon(userCouponUuid);
       if (reservedBy.containsKey(userCouponUuid)) {

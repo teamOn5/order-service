@@ -3,9 +3,11 @@ package com.teamon5.livepick.ordercoupon.application.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatNoException;
 
+import com.teamon5.livepick.ordercoupon.application.dto.CouponReservation;
 import com.teamon5.livepick.ordercoupon.application.dto.CouponDiscount;
 import com.teamon5.livepick.ordercoupon.infrastructure.client.local.LocalCouponClient;
 import java.math.BigDecimal;
+import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -34,10 +36,16 @@ class OrderCouponReservationServiceImplTest {
   @Test
   void 예약과_해제를_쿠폰_클라이언트에_맡긴다() {
     UUID order = UUID.randomUUID();
-    service.reserve(order, ACCOUNT, List.of(LocalCouponClient.FIXED_5000));
+    service.reserve(order, ACCOUNT, coupons(LocalCouponClient.FIXED_5000));
     service.release(order);
 
     assertThatNoException().isThrownBy(() -> service.reserve(UUID.randomUUID(), ACCOUNT,
-        List.of(LocalCouponClient.FIXED_5000)));
+        coupons(LocalCouponClient.FIXED_5000)));
+  }
+
+  private static List<CouponReservation> coupons(UUID... userCouponUuids) {
+    return Arrays.stream(userCouponUuids)
+        .map(uuid -> new CouponReservation(uuid, LocalCouponClient.ACTIVE_SHOP, 50_000L))
+        .toList();
   }
 }

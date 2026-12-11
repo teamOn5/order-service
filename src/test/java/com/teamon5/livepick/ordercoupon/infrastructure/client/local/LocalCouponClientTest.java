@@ -9,12 +9,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatNoException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.teamon5.livepick.ordercoupon.application.dto.CouponReservation;
 import com.msa.common.core.error.BusinessException;
 import com.teamon5.livepick.ordercoupon.application.client.dto.CouponQuote;
 import com.teamon5.livepick.ordercoupon.domain.enums.DiscountType;
 import com.teamon5.livepick.ordercoupon.domain.exception.OrderCouponErrorCode;
 import com.teamon5.livepick.support.ConcurrentRunner;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Callable;
@@ -49,28 +51,28 @@ class LocalCouponClientTest {
   @Test
   void 하나라도_잡을_수_없으면_아무것도_잡지_않는다() {
     UUID holder = UUID.randomUUID();
-    client.reserve(holder, ACCOUNT, List.of(PERCENT_12_5));
+    client.reserve(holder, ACCOUNT, coupons(PERCENT_12_5));
 
     assertErrorCode(() -> client.reserve(UUID.randomUUID(), ACCOUNT,
-        List.of(FIXED_5000, PERCENT_12_5)), OrderCouponErrorCode.COUPON_ALREADY_RESERVED);
+        coupons(FIXED_5000, PERCENT_12_5)), OrderCouponErrorCode.COUPON_ALREADY_RESERVED);
     assertNotApplicable(() -> client.reserve(UUID.randomUUID(), ACCOUNT,
-        List.of(FIXED_5000, EXPIRED)));
+        coupons(FIXED_5000, EXPIRED)));
 
     assertThatNoException().isThrownBy(() -> client.reserve(UUID.randomUUID(), ACCOUNT,
-        List.of(FIXED_5000)));
+        coupons(FIXED_5000)));
   }
 
   @Test
   void 해제하면_다른_주문이_다시_잡을_수_있고_여러_번_해제해도_성공한다() {
     UUID first = UUID.randomUUID();
-    client.reserve(first, ACCOUNT, List.of(FIXED_5000));
+    client.reserve(first, ACCOUNT, coupons(FIXED_5000));
 
     client.release(first);
     client.release(first);
     client.release(UUID.randomUUID());
 
     assertThatNoException().isThrownBy(() -> client.reserve(UUID.randomUUID(), ACCOUNT,
-        List.of(FIXED_5000)));
+        coupons(FIXED_5000)));
   }
 
   @Test
@@ -79,13 +81,13 @@ class LocalCouponClientTest {
     List<Callable<Void>> requests = new ArrayList<>();
     for (int i = 0; i < 10; i++) {
       requests.add(() -> {
-        client.reserve(order, ACCOUNT, List.of(FIXED_5000));
+        client.reserve(order, ACCOUNT, coupons(FIXED_5000));
         return null;
       });
     }
 
     assertThat(ConcurrentRunner.run(requests)).containsOnlyNulls();
-    assertErrorCode(() -> client.reserve(UUID.randomUUID(), ACCOUNT, List.of(FIXED_5000)),
+    assertErrorCode(() -> client.reserve(UUID.randomUUID(), ACCOUNT, coupons(FIXED_5000)),
         OrderCouponErrorCode.COUPON_ALREADY_RESERVED);
   }
 
@@ -94,7 +96,7 @@ class LocalCouponClientTest {
     List<Callable<Void>> requests = new ArrayList<>();
     for (int i = 0; i < 20; i++) {
       requests.add(() -> {
-        client.reserve(UUID.randomUUID(), ACCOUNT, List.of(FIXED_5000));
+        client.reserve(UUID.randomUUID(), ACCOUNT, coupons(FIXED_5000));
         return null;
       });
     }
@@ -116,5 +118,11 @@ class LocalCouponClientTest {
         .isInstanceOf(BusinessException.class)
         .extracting("errorCode")
         .isEqualTo(errorCode);
+  }
+
+  private static List<CouponReservation> coupons(UUID... userCouponUuids) {
+    return Arrays.stream(userCouponUuids)
+        .map(uuid -> new CouponReservation(uuid, LocalCouponClient.ACTIVE_SHOP, 50_000L))
+        .toList();
   }
 }
