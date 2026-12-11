@@ -40,7 +40,8 @@ public class PaymentCancelServiceImpl implements PaymentCancelService {
   // 사용자가 쓴 상세 사유는 PG로 보내지 않고, 사유 코드에 맞는 고정 문구만 보낸다.
   private static final Map<String, String> CANCEL_REASONS = Map.of(
       "BUYER_REQUEST", "구매자 취소 요청",
-      "SELLER_REQUEST", "판매자 취소 요청");
+      "SELLER_REQUEST", "판매자 취소 요청",
+      "COUPON_RESERVATION_RELEASED", "쿠폰 예약 해제로 주문 취소");
 
   private final PaymentRepository paymentRepository;
   private final PaymentTransactionRepository paymentTransactionRepository;

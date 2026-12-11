@@ -9,15 +9,20 @@ import com.teamon5.livepick.order.domain.exception.OrderErrorCode;
 import com.teamon5.livepick.order.domain.model.Order;
 import com.teamon5.livepick.order.domain.repository.OrderRepository;
 import com.teamon5.livepick.orderevent.application.service.OrderEventPublishService;
+import com.teamon5.livepick.order.domain.enums.OrderStatus;
 import java.time.LocalDateTime;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.BiFunction;
 import java.util.function.Supplier;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 // 결제 승인 이벤트 처리와 같은 주문을 동시에 바꾸면 낙관적 락으로 한쪽이 실패하므로 한 번 재시도한다.
+@Slf4j
 @Service
 public class OrderCancelServiceImpl implements OrderCancelService {
 
@@ -49,6 +54,36 @@ public class OrderCancelServiceImpl implements OrderCancelService {
     return OptimisticLockRetry.retryOnce(() -> requestOnce(
         () -> findSingleShopOrder(shopUuid, orderShopUuid), CancelReason.SELLER_REQUEST,
         (order, now) -> OrderEventPayloads.sellerCancelRequested(order, detail, now)));
+  }
+
+  // Kafka Consumer에서 호출되므로 낙관적 락 충돌은 여기서 재시도하지 않고 메시지 재처리에 맡긴다.
+  @Override
+  @Transactional
+  public void requestCouponReleasedCancel(UUID orderUuid) {
+    Optional<Order> found = orderRepository.findByOrderUuid(orderUuid);
+    if (found.isEmpty()) {
+      log.error("쿠폰 예약 해제 취소 대상 주문이 없어 건너뜁니다. orderUuid={}", orderUuid);
+      return;
+    }
+    Order order = found.get();
+    // 쿠폰이 여러 장이면 장마다 이벤트가 오므로 두 번째부터는 이미 취소 중이다.
+    if (order.getStatus() == OrderStatus.CANCEL_REQUESTED
+        || order.getStatus() == OrderStatus.CANCELED) {
+      log.info("이미 취소 중이거나 취소된 주문이라 건너뜁니다. orderUuid={}, status={}", orderUuid,
+          order.getStatus());
+      return;
+    }
+    try {
+      order.requestCancel(UUID.randomUUID(), CancelReason.COUPON_RESERVATION_RELEASED);
+    } catch (BusinessException e) {
+      log.error("쿠폰 예약이 해제된 주문을 취소할 수 없어 건너뜁니다. 환불은 운영자가 처리해야 합니다."
+              + " orderUuid={}, status={}, error={}", orderUuid, order.getStatus(),
+          e.getErrorCode().code());
+      return;
+    }
+    Order saved = orderRepository.save(order);
+    orderEventPublishService.publish(
+        OrderEventPayloads.couponReleasedCancelRequested(saved, LocalDateTime.now()));
   }
 
   private OrderCancelResult requestOnce(Supplier<Order> orderLoader, CancelReason reason,

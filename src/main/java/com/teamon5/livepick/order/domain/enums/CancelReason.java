@@ -3,5 +3,7 @@ package com.teamon5.livepick.order.domain.enums;
 // 주문 취소 요청 사유다. OrderCancelRequested·OrderCanceled의 reason 값으로 그대로 보낸다.
 public enum CancelReason {
   BUYER_REQUEST,
-  SELLER_REQUEST
+  SELLER_REQUEST,
+  // 결제가 끝났을 때 쿠폰 예약이 이미 해제돼 있어 할인 근거가 사라진 주문이다.
+  COUPON_RESERVATION_RELEASED
 }

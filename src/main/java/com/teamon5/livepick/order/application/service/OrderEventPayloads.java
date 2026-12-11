@@ -30,6 +30,7 @@ final class OrderEventPayloads {
   static final String PAYMENT_EXPIRED = "PAYMENT_EXPIRED";
   static final String BUYER = "BUYER";
   static final String SELLER = "SELLER";
+  static final String SYSTEM = "SYSTEM";
 
   private OrderEventPayloads() {
   }
@@ -87,6 +88,12 @@ final class OrderEventPayloads {
   static OrderCancelRequestedEvent sellerCancelRequested(Order order, String reasonDetail,
       LocalDateTime requestedAt) {
     return fullCancelRequested(order, SELLER, CancelReason.SELLER_REQUEST, reasonDetail,
+        requestedAt);
+  }
+
+  static OrderCancelRequestedEvent couponReleasedCancelRequested(Order order,
+      LocalDateTime requestedAt) {
+    return fullCancelRequested(order, SYSTEM, CancelReason.COUPON_RESERVATION_RELEASED, null,
         requestedAt);
   }
 

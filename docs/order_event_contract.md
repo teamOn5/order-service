@@ -28,6 +28,7 @@
 |---|---|---|---|
 | `order.events` | order 모듈 | `ORDER` | `orderUuid` |
 | `payment.events` | payment 모듈 | `PAYMENT` | `paymentUuid` (주문 1건 = 결제 1건이므로 주문 단위 순서도 보장) |
+| `coupon.events` | coupon-service | `COUPON` | `userCouponUuid` (예약 취소 이벤트) |
 | (미정) | auth-service | `USER` | `accountUuid` |
 
 > 노션 설계서의 `order.created`, `order.paid` 같은 **이벤트별 토픽은 폐기**한다. 이 문서와 `AGENTS.md`에서 `order.created`처럼 쓴 표기는 "`order.events` 토픽의 `OrderCreated` 이벤트"를 뜻한다.
@@ -45,6 +46,7 @@
 | `PaymentFailed` | payment.events | PG 결제 실패 확정 | order |
 | `PaymentCanceled` | payment.events | READY 취소, 15분 만료, 환불 성공 | order |
 | `PaymentCancelFailed` | payment.events | 환불 실패 | order |
+| `CouponReservationCanceled` | coupon.events | 결제 완료 시 쿠폰 예약이 이미 해제돼 있음 | order |
 | (탈퇴 이벤트, 미정) | (미정) | 회원 탈퇴 | order |
 
 ---
@@ -182,7 +184,7 @@
 
 ### 2-3. `OrderCancelRequested`
 
-- **발행 시점**: 사용자 취소(결제 전·후), 판매자 취소/반품 승인, 시스템 취소(탈퇴 회원의 미결제 주문 등). 주문은 `CANCEL_REQUESTED`가 된다.
+- **발행 시점**: 사용자 취소(결제 전·후), 판매자 취소/반품 승인, 시스템 취소(쿠폰 예약 해제 후 결제, 탈퇴 회원의 미결제 주문 등). 주문은 `CANCEL_REQUESTED`가 된다.
 - **구독**: payment만. **재고·쿠폰 서비스는 이 이벤트로 아무것도 하지 않는다.** (해제는 `OrderCanceled`에서)
 - 한 주문에 처리 중인 취소 요청은 1건만 허용한다. (`CANCEL_REQUESTED` 상태에서 새 취소 요청은 409)
 
@@ -195,7 +197,7 @@
 | `orderItemUuids` | List\<String\> | ✅ | 취소 대상. FULL이면 남은 전체 |
 | `refundAmount` | long | ✅ | **order가 계산한 환불 요청 금액** (결제 전 취소면 0). 계산 규칙은 `AGENTS.md` 4-1 확정 대기 |
 | `requestedBy` | String | ✅ | `BUYER` \| `SELLER` \| `SYSTEM` |
-| `reason` | String | ✅ | `BUYER_REQUEST` \| `SELLER_REQUEST`(판매자 직접 취소, `requestedBy=SELLER`) \| `SELLER_APPROVED_RETURN` \| `USER_WITHDRAWN` 등 |
+| `reason` | String | ✅ | `BUYER_REQUEST` \| `SELLER_REQUEST`(판매자 직접 취소, `requestedBy=SELLER`) \| `COUPON_RESERVATION_RELEASED`(`requestedBy=SYSTEM`, 3-2) \| `SELLER_APPROVED_RETURN` \| `USER_WITHDRAWN` 등 |
 | `reasonDetail` | String | | 사용자 입력 사유. 판매자 취소(`SELLER_REQUEST`)는 항상 있음 |
 | `requestedAt` | Instant | ✅ | |
 
@@ -221,7 +223,7 @@
 | `canceledItems` | List\<OrderItemLine\> | ✅ | 이번에 취소된 상품만 |
 | `restoredCoupons` | List\<AppliedCoupon\> | ✅ | 되돌릴 쿠폰. 부분 취소 시 쿠폰 복원 여부는 `AGENTS.md` 4-1 확정 대기 (확정 전에는 FULL일 때만 포함) |
 | `refundedAmount` | long | ✅ | 결제 전 취소·실패·만료면 0 |
-| `reason` | String | ✅ | `PAYMENT_FAILED` \| `PAYMENT_EXPIRED` \| `BUYER_REQUEST` \| `SELLER_REQUEST` \| `SELLER_APPROVED_RETURN` \| `USER_WITHDRAWN` |
+| `reason` | String | ✅ | `PAYMENT_FAILED` \| `PAYMENT_EXPIRED` \| `BUYER_REQUEST` \| `SELLER_REQUEST` \| `COUPON_RESERVATION_RELEASED` \| `SELLER_APPROVED_RETURN` \| `USER_WITHDRAWN` |
 | `cancelRequestUuid` | String | | `OrderCancelRequested`에서 시작된 취소면 그 키, 결제 실패·만료면 null |
 | `canceledAt` | Instant | ✅ | |
 
@@ -260,7 +262,19 @@
 - `PROCESSING` / PG `UNKNOWN` 상태에서는 payment가 어떤 이벤트도 보내지 않는다. order는 `CREATED`를 유지한다.
 - order는 `cancelRequestUuid`가 현재 대기 중인 취소 요청과 다르면 무시한다. (오래된 결과가 늦게 도착한 경우)
 
-### 3-2. 회원 탈퇴 (auth-service, **미확정**)
+### 3-2. `coupon.events`
+
+coupon-service는 예약 후 1시간 동안 확정·해제 이벤트가 없으면 예약을 자동 해제한다. 그 뒤에 `OrderPaid`를 받으면 쿠폰을 차감하지 않고 이 이벤트를 발행한다. 할인 근거가 사라졌으므로 order는 주문 전체를 취소하고 결제액 전부를 환불 요청한다.
+
+| eventType | 필수 필드 | order 처리 |
+|---|---|---|
+| `CouponReservationCanceled` (common-event 1.8.0) | `orderUuid`, `userCouponUuid`, `shopUuid`, `reason`(`PAID_AFTER_RESERVATION_RELEASED`), `canceledAt` | `CANCEL_REQUESTED` + `OrderCancelRequested(FULL, requestedBy=SYSTEM, reason=COUPON_RESERVATION_RELEASED)` |
+
+- 쿠폰이 여러 장이면 장마다 이벤트가 온다. 첫 이벤트만 취소를 요청하고, 이미 취소 요청 중이거나 취소된 주문이면 건너뛴다.
+- 배송이 시작됐거나 이미 끝난 주문은 취소하지 않고 에러 로그만 남긴다. 환불은 운영자가 처리한다.
+- 그 밖의 `coupon.events` eventType은 처리하지 않고 건너뛴다.
+
+### 3-3. 회원 탈퇴 (auth-service, **미확정**)
 
 - 현재 auth-service는 outbox를 로그로만 내보내고(`LoggingAuthEventRelay`) 탈퇴 이벤트가 없다.
 - order가 필요로 하는 최소 필드: `accountUuid`, `withdrawnAt`
@@ -288,6 +302,11 @@ OrderCreated → OrderCancelRequested(refundAmount=0) → PaymentCanceled → Or
 
 [환불 실패]
 … OrderPaid → OrderCancelRequested → PaymentCancelFailed → (주문 PAID 복귀, 이벤트 없음)
+
+[쿠폰 예약 자동 해제 후 결제]
+OrderCreated → (쿠폰 예약 1시간 경과로 자동 해제) → PaymentApproved → OrderPaid
+→ CouponReservationCanceled(쿠폰마다) → OrderCancelRequested(SYSTEM, COUPON_RESERVATION_RELEASED)
+→ PaymentCanceled → OrderCanceled(COUPON_RESERVATION_RELEASED, wasPaid=true)
 
 [결제 중 취소가 겹침]
 OrderCreated → OrderCancelRequested → PaymentApproved(먼저 승인됨) → OrderPaid
