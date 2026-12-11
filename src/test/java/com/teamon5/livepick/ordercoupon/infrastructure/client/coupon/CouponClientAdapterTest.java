@@ -31,6 +31,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.InOrder;
+import org.springframework.http.ResponseEntity;
 
 class CouponClientAdapterTest {
 
@@ -71,9 +72,9 @@ class CouponClientAdapterTest {
   void 할인_계산_응답을_쿠폰_스냅샷으로_바꾼다() {
     UUID coupon = UUID.randomUUID();
     when(feignClient.quote(FIRST, new CouponQuoteRequest(ACCOUNT, SHOP, 40_000L)))
-        .thenReturn(ApiResponse.ok(new CouponQuoteResponse(coupon, "5천원 할인", null,
-            DiscountType.FIXED, new BigDecimal("5000.00"), null, null,
-            new BigDecimal("30000.00"), new BigDecimal("5000.00"))));
+        .thenReturn(ResponseEntity.ok(ApiResponse.ok(new CouponQuoteResponse(coupon, "5천원 할인",
+            null, DiscountType.FIXED, new BigDecimal("5000.00"), null, null,
+            new BigDecimal("30000.00"), new BigDecimal("5000.00")))));
 
     assertThat(adapter.quote(ACCOUNT, FIRST, SHOP, 40_000L)).isEqualTo(new CouponQuote(coupon,
         FIRST, "5천원 할인", null, DiscountPolicy.fixed(5_000L, 30_000L), 5_000L));

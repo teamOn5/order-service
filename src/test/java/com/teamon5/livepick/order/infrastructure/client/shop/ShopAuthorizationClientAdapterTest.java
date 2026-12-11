@@ -16,6 +16,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.http.ResponseEntity;
 
 class ShopAuthorizationClientAdapterTest {
 
@@ -30,7 +31,7 @@ class ShopAuthorizationClientAdapterTest {
   @ValueSource(strings = {"OWNER", "STAFF", "MEMBER"})
   void 쇼핑몰_관리자면_역할을_그대로_돌려준다(String role) {
     when(feignClient.getAdminPermission(SHOP.toString(), ACCOUNT.toString()))
-        .thenReturn(new ShopPermissionResponse(role));
+        .thenReturn(ResponseEntity.ok(new ShopPermissionResponse(role)));
 
     assertThat(adapter.findShopRole(SHOP, ACCOUNT)).contains(role);
   }
@@ -38,12 +39,12 @@ class ShopAuthorizationClientAdapterTest {
   @Test
   void 역할이_비어_있으면_관리자가_아니다() {
     when(feignClient.getAdminPermission(SHOP.toString(), ACCOUNT.toString()))
-        .thenReturn(new ShopPermissionResponse(null));
+        .thenReturn(ResponseEntity.ok(new ShopPermissionResponse(null)));
 
     assertThat(adapter.findShopRole(SHOP, ACCOUNT)).isEmpty();
 
     when(feignClient.getAdminPermission(SHOP.toString(), ACCOUNT.toString()))
-        .thenReturn(new ShopPermissionResponse(" "));
+        .thenReturn(ResponseEntity.ok(new ShopPermissionResponse(" ")));
 
     assertThat(adapter.findShopRole(SHOP, ACCOUNT)).isEmpty();
   }

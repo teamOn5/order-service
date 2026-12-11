@@ -3,6 +3,7 @@ package com.teamon5.livepick.ordercoupon.infrastructure.client.coupon;
 import com.msa.common.web.response.ApiResponse;
 import java.util.UUID;
 import org.springframework.cloud.openfeign.FeignClient;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -13,13 +14,13 @@ import org.springframework.web.bind.annotation.RequestBody;
 public interface CouponFeignClient {
 
   @PostMapping("/internal/v1/user-coupons/{userCouponId}/quote")
-  ApiResponse<CouponQuoteResponse> quote(@PathVariable("userCouponId") UUID userCouponId,
-      @RequestBody CouponQuoteRequest request);
+  ResponseEntity<ApiResponse<CouponQuoteResponse>> quote(
+      @PathVariable("userCouponId") UUID userCouponId, @RequestBody CouponQuoteRequest request);
 
   @PostMapping("/internal/v1/user-coupons/{userCouponId}/reservations")
-  ApiResponse<Void> reserve(@PathVariable("userCouponId") UUID userCouponId,
+  ResponseEntity<ApiResponse<Void>> reserve(@PathVariable("userCouponId") UUID userCouponId,
       @RequestBody CouponReserveRequest request);
 
   @PostMapping("/internal/v1/user-coupons/reservations/release")
-  ApiResponse<Void> release(@RequestBody CouponReleaseRequest request);
+  ResponseEntity<ApiResponse<Void>> release(@RequestBody CouponReleaseRequest request);
 }
