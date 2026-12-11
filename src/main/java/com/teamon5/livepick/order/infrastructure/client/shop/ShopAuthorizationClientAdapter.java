@@ -23,7 +23,8 @@ public class ShopAuthorizationClientAdapter implements ShopAuthorizationClient {
   public Optional<String> findShopRole(UUID shopUuid, UUID accountUuid) {
     ShopPermissionResponse response;
     try {
-      response = shopFeignClient.getAdminPermission(shopUuid.toString(), accountUuid.toString());
+      response = shopFeignClient.getAdminPermission(shopUuid.toString(), accountUuid.toString())
+          .getBody();
     } catch (FeignException.NotFound | FeignException.Forbidden e) {
       return Optional.empty();
     } catch (FeignException e) {

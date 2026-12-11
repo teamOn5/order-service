@@ -88,7 +88,7 @@ Gateway는 아래 경로를 prefix 제거 없이 그대로 order-service로 보�
 - 호출 대상은 Eureka 서비스 이름으로 지정한다. 예: `@FeignClient(name = "product-service")`
 - 호출 경로는 대상 서비스의 내부 API다. 경로와 응답은 `docs/team_requests.md`의 요청 ID 기준으로 확인하고, 확정 전이면 `local` 프로필 고정 구현으로 먼저 개발한다.
 - 내부 API도 `ApiResponse` 형식을 쓰고, 내부 서비스의 에러 코드는 호출한 서비스에 그대로 전파한다. 그 외 오류는 502(`COMMON5020`).
-- FeignClient 메서드는 coupon-service와 같이 common-web `ApiResponse<T>`로 받는다. 응답 본문을 쓰지 않으면 `ApiResponse<Void>`다. shop-service는 성공 응답을 `ApiResponse`로 감싸지 않으므로 본문 타입으로 받는다.
+- FeignClient 메서드는 `ResponseEntity`로 감싸서 받는다. 본문은 common-web `ApiResponse<T>`이고, 본문을 쓰지 않으면 `ResponseEntity<ApiResponse<Void>>`다. shop-service는 성공 응답을 `ApiResponse`로 감싸지 않으므로 `ResponseEntity<본문 타입>`으로 받는다.
 - 재고·쿠폰 예약·해제는 `orderUuid` 기준 멱등 요청으로 보낸다. 재시도해도 중복 차감되지 않아야 한다.
 
 ## Kafka · Outbox

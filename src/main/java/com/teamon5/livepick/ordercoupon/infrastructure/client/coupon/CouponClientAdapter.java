@@ -32,7 +32,7 @@ public class CouponClientAdapter implements CouponClient {
     ApiResponse<CouponQuoteResponse> response;
     try {
       response = couponFeignClient.quote(userCouponUuid,
-          new CouponQuoteRequest(accountUuid, shopUuid, orderAmount));
+          new CouponQuoteRequest(accountUuid, shopUuid, orderAmount)).getBody();
     } catch (FeignException e) {
       throw translate(e);
     }
