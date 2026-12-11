@@ -109,7 +109,7 @@ X-Account-Id: {{accountId}}
 ### [목록] 401 - 로그인 헤더 없음 (COMMON4010)
 GET {{host}}/api/v1/orders
 
-### [상세] 내 주문 상세
+### [상세] 내 주문 상세 (판매자가 발송하면 shops[].courierCompany·trackingNumber·shippedAt, 배송 완료하면 deliveredAt이 채워진다)
 GET {{host}}/api/v1/orders/{{orderId}}
 X-Account-Id: {{accountId}}
 
