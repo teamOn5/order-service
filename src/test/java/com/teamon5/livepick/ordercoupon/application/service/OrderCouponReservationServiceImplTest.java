@@ -20,9 +20,10 @@ class OrderCouponReservationServiceImplTest {
       new OrderCouponReservationServiceImpl(new LocalCouponClient());
 
   @Test
-  void 할인_계산_결과를_다른_모듈에_넘길_값으로_바꾼다() {
-    CouponDiscount discount = service.quote(ACCOUNT, LocalCouponClient.PERCENT_12_5,
-        LocalCouponClient.ACTIVE_SHOP, 40_000L);
+  void 예약_결과를_다른_모듈에_넘길_값으로_바꾼다() {
+    CouponDiscount discount = service.reserve(UUID.randomUUID(), ACCOUNT, List.of(
+        new CouponReservation(LocalCouponClient.PERCENT_12_5, LocalCouponClient.ACTIVE_SHOP,
+            40_000L))).get(0);
 
     assertThat(discount.userCouponUuid()).isEqualTo(LocalCouponClient.PERCENT_12_5);
     assertThat(discount.couponName()).isEqualTo("12.5% 할인");
