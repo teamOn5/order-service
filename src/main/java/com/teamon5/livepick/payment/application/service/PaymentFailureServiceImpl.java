@@ -2,7 +2,7 @@ package com.teamon5.livepick.payment.application.service;
 
 import com.msa.common.core.error.BusinessException;
 import com.msa.common.core.error.CommonErrorCode;
-import com.teamon5.livepick.payment.application.dto.PaymentFailedEvent;
+import com.msa.common.event.payment.PaymentFailedEvent;
 import com.teamon5.livepick.payment.domain.enums.PaymentStatus;
 import com.teamon5.livepick.payment.domain.exception.PaymentErrorCode;
 import com.teamon5.livepick.payment.domain.model.Payment;

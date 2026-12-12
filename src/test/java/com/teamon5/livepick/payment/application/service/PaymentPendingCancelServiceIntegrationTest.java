@@ -9,10 +9,10 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import com.msa.common.event.EventJson;
+import com.msa.common.event.payment.PaymentCanceledEvent;
 import com.teamon5.livepick.payment.application.client.PaymentGatewayClient;
 import com.teamon5.livepick.payment.application.client.dto.PaymentGatewayPayment;
 import com.teamon5.livepick.payment.application.client.dto.PaymentGatewayResult;
-import com.teamon5.livepick.payment.application.dto.PaymentCanceledEvent;
 import com.teamon5.livepick.payment.domain.model.Payment;
 import com.teamon5.livepick.payment.domain.model.PaymentPendingCancel;
 import com.teamon5.livepick.payment.domain.model.PaymentTransaction;
