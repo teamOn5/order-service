@@ -16,6 +16,7 @@ import com.teamon5.livepick.order.domain.enums.CancelReason;
 import com.teamon5.livepick.order.domain.model.Order;
 import com.teamon5.livepick.order.domain.repository.OrderRepository;
 import com.teamon5.livepick.order.infrastructure.repository.OrderRepositoryImpl;
+import com.teamon5.livepick.order.infrastructure.repository.OrderReturnRepositoryImpl;
 import com.teamon5.livepick.ordercoupon.application.service.OrderCouponCommandServiceImpl;
 import com.teamon5.livepick.ordercoupon.application.service.OrderCouponQueryServiceImpl;
 import com.teamon5.livepick.ordercoupon.infrastructure.repository.OrderCouponRepositoryImpl;
@@ -35,7 +36,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 
 @Import({PaymentEventServiceImpl.class, ProcessedEventRepositoryImpl.class,
-    OrderPaymentServiceImpl.class, OrderCommandServiceImpl.class, OrderRepositoryImpl.class,
+    OrderPaymentServiceImpl.class, OrderReturnRepositoryImpl.class, OrderCommandServiceImpl.class,
+    OrderRepositoryImpl.class,
     OrderCouponCommandServiceImpl.class, OrderCouponQueryServiceImpl.class,
     OrderCouponRepositoryImpl.class, OrderEventPublishServiceImpl.class,
     OutboxEventRepositoryImpl.class})

@@ -277,6 +277,7 @@
 
 - `PROCESSING` / PG `UNKNOWN` 상태에서는 payment가 어떤 이벤트도 보내지 않는다. order는 `CREATED`를 유지한다.
 - order는 `cancelRequestUuid`가 현재 대기 중인 취소 요청과 다르면 무시한다. (오래된 결과가 늦게 도착한 경우)
+- 반품 승인(`SELLER_APPROVED_RETURN`) 취소: `PaymentCanceled`면 주문 `CANCELED`, 쇼핑몰 묶음 배송 `RETURNED`, 상품 `REFUNDED`, 반품 신청 `COMPLETED`. `PaymentCancelFailed`면 주문 `PAID`로 돌아가고 묶음·상품은 `RETURN_REQUESTED`, 반품 신청은 `REQUESTED`로 돌아가 판매자가 다시 승인할 수 있다.
 
 ### 3-2. `coupon.events`
 
