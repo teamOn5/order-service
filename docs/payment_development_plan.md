@@ -56,7 +56,7 @@
 | P-12 | 5. 취소 | feat : 결제 승인과 취소 요청이 겹칠 때 환불 이어 처리 | P-07·11 | - | 완료 | #144 |
 | P-13 | 5. 취소 | feat : 부분 환불 (정책 확정 후) | P-11 | D-5 | 보류 (4-1 부분 취소 정책) | - |
 | P-14 | 6. 보정 | feat : PG UNKNOWN 보정 스케줄러 | P-07·11 | D-4 | 완료 | #148 |
-| P-15 | 7. 연동·운영 | refactor : common-event 결제 이벤트로 전환 | P-03 | CM-2·3 배포 | 선행 필요 | - |
+| P-15 | 7. 연동·운영 | refactor : common-event 결제 이벤트로 전환 | P-03 | CM-2·3 배포 (common-event 1.8.0) | 완료 | #212 |
 | P-16 | 7. 연동·운영 | chore : Gateway 결제 API 라우팅 | P-05 | gateway 담당 (GW-1) | 완료 | teamOn5/gateway-server#15 |
 
 권장 착수 순서: 1단계(P-01·02) → 2단계 이벤트(P-03·04) → 3단계 결제(P-05·06 → P-07·08 → P-09) → 4단계 만료(P-10) → 5단계 취소(P-11·12) → 6단계 보정(P-14). P-06은 P-01 뒤 언제든 진행할 수 있다.
@@ -237,7 +237,7 @@ D-5(AGENTS.md 4-1) 확정 후 `PARTIAL` 취소, `PARTIALLY_CANCELED` 전이, `ca
 common-event에 `payment` 패키지가 배포되면 로컬 payload를 common-event 클래스로 바꾼다. (order #99와 같은 방식)
 
 #### changes
-- common-module PR: `com.msa.common.event.payment` record 4종, `PaymentEventType`, `EventTopics.PAYMENT_EVENTS` (payment_event_contract.md 3장)
+- common-module PR: `com.msa.common.event.payment` record 4종, `PaymentEventType`, `EventTopics.PAYMENT_EVENTS` (payment_event_contract.md 3장) — common-module #38/#39, common-event 1.8.0 배포 완료
 - payment의 로컬 record와 order `orderevent/application/dto`의 `PaymentApprovedEvent`·`PaymentFailedEvent`를 common-event 클래스로 교체
 
 ### P-16 · chore : Gateway 결제 API 라우팅
