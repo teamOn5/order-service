@@ -8,6 +8,8 @@ import com.msa.common.core.error.BusinessException;
 import com.msa.common.core.error.CommonErrorCode;
 import com.msa.common.core.error.ErrorCode;
 import com.msa.common.event.EventJson;
+import com.msa.common.event.order.OrderCompletedEvent;
+import com.msa.common.event.order.OrderEventType;
 import com.teamon5.livepick.order.domain.enums.DeliveryStatus;
 import com.teamon5.livepick.order.domain.enums.OrderStatus;
 import com.teamon5.livepick.order.domain.exception.OrderErrorCode;
@@ -17,7 +19,6 @@ import com.teamon5.livepick.order.domain.repository.OrderRepository;
 import com.teamon5.livepick.order.infrastructure.repository.OrderRepositoryImpl;
 import com.teamon5.livepick.ordercoupon.application.service.OrderCouponCommandServiceImpl;
 import com.teamon5.livepick.ordercoupon.infrastructure.repository.OrderCouponRepositoryImpl;
-import com.teamon5.livepick.orderevent.application.dto.OrderCompletedEvent;
 import com.teamon5.livepick.orderevent.application.service.OrderEventPublishServiceImpl;
 import com.teamon5.livepick.orderevent.infrastructure.repository.OutboxEventRepositoryImpl;
 import com.teamon5.livepick.support.MySqlIntegrationTest;
@@ -87,7 +88,7 @@ class OrderCompleteServiceImplTest extends MySqlIntegrationTest {
 
     assertThat(second.getStatus()).isEqualTo(OrderStatus.COMPLETED);
     assertThat(second.getCompletedAt()).isEqualTo(first.getCompletedAt());
-    assertThat(countEvents(jdbcTemplate, order, OrderCompletedEvent.EVENT_TYPE)).isOne();
+    assertThat(countEvents(jdbcTemplate, order, OrderEventType.COMPLETED)).isOne();
   }
 
   @Test
@@ -100,7 +101,7 @@ class OrderCompleteServiceImplTest extends MySqlIntegrationTest {
 
     assertThat(orderRow(order)).containsEntry("status", "PAID")
         .containsEntry("completed_at", null);
-    assertThat(countEvents(jdbcTemplate, order, OrderCompletedEvent.EVENT_TYPE)).isZero();
+    assertThat(countEvents(jdbcTemplate, order, OrderEventType.COMPLETED)).isZero();
   }
 
   @Test
@@ -141,7 +142,7 @@ class OrderCompleteServiceImplTest extends MySqlIntegrationTest {
   private List<OrderCompletedEvent> completedEvents(Order order) {
     return jdbcTemplate.queryForList("SELECT payload FROM order_outbox WHERE aggregate_uuid = ?"
                 + " AND event_type = ?", String.class, order.getOrderUuid().toString(),
-            OrderCompletedEvent.EVENT_TYPE).stream()
+            OrderEventType.COMPLETED).stream()
         .map(payload -> EventJson.fromJson(payload, OrderCompletedEvent.class).payload())
         .toList();
   }

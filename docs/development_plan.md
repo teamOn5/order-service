@@ -52,7 +52,7 @@
 | O-27 | 7. 연동·운영 | feat : 쿠폰 예약 해제 후 결제 완료 시 주문 시스템 취소 | O-17·26 | common-event 1.8.0 | 진행 | #172 |
 | O-28 | 7. 연동·운영 | feat : 쇼핑몰·판매자 권한·배송지 실제 Feign 연동 | O-10·19 | SH-1·5, US-1 | 완료 | #188 |
 | O-29 | 6. 배송 | feat : 구매자 주문 응답에 배송 정보 추가 | O-08·22 | - | 완료 | #190 |
-| O-30 | 6. 배송 | feat : 구매 확정 API와 배송 완료 7일 후 자동 구매 확정 | O-22 | common-event 1.9.0 | 진행 | #192 |
+| O-30 | 6. 배송 | feat : 구매 확정 API와 배송 완료 7일 후 자동 구매 확정 | O-22 | common-event 1.9.0 | 완료 | #192 |
 
 권장 착수 순서: 0단계(O-01~03) → 1단계(O-04~07) → 2단계 조회(O-08·09) → 3단계 생성(타 팀 API는 local 대체 구현으로 먼저) → 4~6단계.
 
@@ -470,5 +470,5 @@ gateway-server에 주문 API 라우팅을 추가한다. (gateway-server 저장�
 
 #### background
 - 확정 단위는 주문 전체다. 쇼핑몰별 확정은 부분 확정·정산 정책이 정해진 뒤 다룬다.
-- `OrderCompletedEvent`는 common-module#42로 common-event에 추가한다. 1.9.0 배포 전에는 같은 필드·eventType의 로컬 payload로 발행하고, 배포 후 공통 클래스로 바꾼다.
+- `OrderCompletedEvent`는 common-module#42로 common-event 1.9.0에 추가했다. 처음에는 같은 필드·eventType의 로컬 payload로 발행했고, #197에서 공통 클래스로 바꿨다.
 - 구독 예정: user-service 마이페이지 집계, notification, 정산. 모르는 eventType은 각 컨슈머가 무시하므로 먼저 발행해도 영향이 없다.

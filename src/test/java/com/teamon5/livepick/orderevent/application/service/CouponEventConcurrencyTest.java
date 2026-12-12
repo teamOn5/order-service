@@ -97,7 +97,7 @@ class CouponEventConcurrencyTest extends MySqlIntegrationTest {
 
   private static String reservationCanceled(Order order) {
     return EventJson.toJson(EventEnvelope.of(new CouponReservationCanceledEvent(
-        order.getOrderUuid(), UUID.randomUUID(), UUID.randomUUID(),
+        order.getOrderUuid(), UUID.randomUUID(),
         "PAID_AFTER_RESERVATION_RELEASED", Instant.now())));
   }
 }

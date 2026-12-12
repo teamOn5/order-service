@@ -5,6 +5,8 @@ import static com.teamon5.livepick.order.application.service.OrderCancelFixture.
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.msa.common.event.EventJson;
+import com.msa.common.event.order.OrderCompletedEvent;
+import com.msa.common.event.order.OrderEventType;
 import com.teamon5.livepick.order.domain.enums.DeliveryStatus;
 import com.teamon5.livepick.order.domain.model.Order;
 import com.teamon5.livepick.order.domain.model.OrderShop;
@@ -12,7 +14,6 @@ import com.teamon5.livepick.order.domain.repository.OrderRepository;
 import com.teamon5.livepick.order.infrastructure.repository.OrderRepositoryImpl;
 import com.teamon5.livepick.ordercoupon.application.service.OrderCouponCommandServiceImpl;
 import com.teamon5.livepick.ordercoupon.infrastructure.repository.OrderCouponRepositoryImpl;
-import com.teamon5.livepick.orderevent.application.dto.OrderCompletedEvent;
 import com.teamon5.livepick.orderevent.application.service.OrderEventPublishServiceImpl;
 import com.teamon5.livepick.orderevent.infrastructure.repository.OutboxEventRepositoryImpl;
 import com.teamon5.livepick.support.MySqlIntegrationTest;
@@ -68,7 +69,7 @@ class OrderAutoCompleteServiceTest extends MySqlIntegrationTest {
     assertThat(orderRow(jdbcTemplate, shipping)).containsEntry("status", "PAID");
     String payload = jdbcTemplate.queryForObject("SELECT payload FROM order_outbox"
             + " WHERE aggregate_uuid = ? AND event_type = ?", String.class,
-        old.getOrderUuid().toString(), OrderCompletedEvent.EVENT_TYPE);
+        old.getOrderUuid().toString(), OrderEventType.COMPLETED);
     assertThat(EventJson.fromJson(payload, OrderCompletedEvent.class).payload().completedBy())
         .isEqualTo("SYSTEM");
   }
@@ -88,7 +89,7 @@ class OrderAutoCompleteServiceTest extends MySqlIntegrationTest {
     int completed = completeService.autoComplete(CUTOFF, 1);
 
     assertThat(completed).isOne();
-    assertThat(countEvents(jdbcTemplate, confirmed, OrderCompletedEvent.EVENT_TYPE)).isOne();
+    assertThat(countEvents(jdbcTemplate, confirmed, OrderEventType.COMPLETED)).isOne();
     assertThat(orderRow(jdbcTemplate, first)).containsEntry("status", "COMPLETED");
     assertThat(orderRow(jdbcTemplate, second)).containsEntry("status", "PAID");
   }

@@ -40,8 +40,8 @@ public class CouponEventServiceImpl implements CouponEventService {
     if (event.orderUuid() == null) {
       throw new BusinessException(EventErrorCode.EVENT_DESERIALIZE_FAILED, "orderUuid 가 없습니다.");
     }
-    log.warn("쿠폰 예약이 해제된 뒤 결제된 주문을 취소 요청합니다. orderUuid={}, userCouponUuid={},"
-        + " reason={}", event.orderUuid(), event.userCouponUuid(), event.reason());
+    log.warn("쿠폰 예약이 해제된 뒤 결제된 주문을 취소 요청합니다. orderUuid={}, shopUuid={},"
+        + " reason={}", event.orderUuid(), event.shopUuid(), event.reason());
     orderCancelService.requestCouponReleasedCancel(event.orderUuid());
   }
 

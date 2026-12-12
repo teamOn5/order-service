@@ -4,6 +4,7 @@ import static com.teamon5.livepick.order.application.service.OrderCancelFixture.
 import static com.teamon5.livepick.order.application.service.OrderCancelFixture.orderRow;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.msa.common.event.order.OrderEventType;
 import com.teamon5.livepick.order.domain.enums.DeliveryStatus;
 import com.teamon5.livepick.order.domain.model.Order;
 import com.teamon5.livepick.order.domain.model.OrderShop;
@@ -11,7 +12,6 @@ import com.teamon5.livepick.order.domain.repository.OrderRepository;
 import com.teamon5.livepick.order.infrastructure.repository.OrderRepositoryImpl;
 import com.teamon5.livepick.ordercoupon.application.service.OrderCouponCommandServiceImpl;
 import com.teamon5.livepick.ordercoupon.infrastructure.repository.OrderCouponRepositoryImpl;
-import com.teamon5.livepick.orderevent.application.dto.OrderCompletedEvent;
 import com.teamon5.livepick.orderevent.application.service.OrderEventPublishServiceImpl;
 import com.teamon5.livepick.orderevent.infrastructure.repository.OutboxEventRepositoryImpl;
 import com.teamon5.livepick.support.ConcurrentRunner;
@@ -66,7 +66,7 @@ class OrderCompleteConcurrencyTest extends MySqlIntegrationTest {
 
     assertThat(results).containsOnlyNulls();
     assertThat(orderRow(jdbcTemplate, order)).containsEntry("status", "COMPLETED");
-    assertThat(countEvents(jdbcTemplate, order, OrderCompletedEvent.EVENT_TYPE)).isOne();
+    assertThat(countEvents(jdbcTemplate, order, OrderEventType.COMPLETED)).isOne();
   }
 
   // 구매자 확정과 자동 확정이 겹쳐도 주문은 한 번만 확정되고 이벤트도 한 건이다.
@@ -82,7 +82,7 @@ class OrderCompleteConcurrencyTest extends MySqlIntegrationTest {
 
     assertThat(results).containsOnlyNulls();
     assertThat(orderRow(jdbcTemplate, order)).containsEntry("status", "COMPLETED");
-    assertThat(countEvents(jdbcTemplate, order, OrderCompletedEvent.EVENT_TYPE)).isOne();
+    assertThat(countEvents(jdbcTemplate, order, OrderEventType.COMPLETED)).isOne();
   }
 
   private Order deliveredOrder() {
