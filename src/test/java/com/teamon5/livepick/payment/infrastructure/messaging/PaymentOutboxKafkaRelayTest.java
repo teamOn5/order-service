@@ -3,7 +3,7 @@ package com.teamon5.livepick.payment.infrastructure.messaging;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.msa.common.event.EventJson;
-import com.teamon5.livepick.payment.application.dto.PaymentApprovedEvent;
+import com.msa.common.event.payment.PaymentApprovedEvent;
 import com.teamon5.livepick.payment.application.service.PaymentEventPublishService;
 import com.teamon5.livepick.payment.application.service.PaymentEventPublishServiceImpl;
 import com.teamon5.livepick.payment.application.service.PaymentOutboxRelayService;
