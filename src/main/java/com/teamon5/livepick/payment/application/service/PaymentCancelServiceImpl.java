@@ -42,6 +42,7 @@ public class PaymentCancelServiceImpl implements PaymentCancelService {
       "BUYER_REQUEST", "구매자 취소 요청",
       "SELLER_REQUEST", "판매자 취소 요청",
       "COUPON_RESERVATION_RELEASED", "쿠폰 예약 해제로 주문 취소",
+      "INVENTORY_RESERVATION_RELEASED", "재고 예약 해제로 주문 취소",
       "USER_WITHDRAWN", "회원 탈퇴로 주문 취소",
       "SELLER_APPROVED_RETURN", "반품 승인으로 환불");
 

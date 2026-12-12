@@ -17,6 +17,10 @@ public interface OrderCancelService {
   // 없는 주문, 이미 취소 중이거나 취소된 주문, 배송이 시작된 주문은 로그만 남기고 건너뛴다.
   void requestCouponReleasedCancel(UUID orderUuid);
 
+  // 재고 예약이 만료돼 상품이 재고 확정을 거절한 주문의 전체 취소를 시스템 사유로 요청한다.
+  // 건너뛰는 조건은 쿠폰 예약 해제 취소와 같다.
+  void requestInventoryReleasedCancel(UUID orderUuid);
+
   // 탈퇴한 회원의 결제 전(CREATED) 주문마다 전체 취소를 시스템 사유로 요청한다. 호출한 쪽 트랜잭션에 참여한다.
   // 결제된 주문은 배송·구매 확정을 그대로 진행하므로 건드리지 않는다.
   void requestWithdrawnCancel(UUID accountUuid);

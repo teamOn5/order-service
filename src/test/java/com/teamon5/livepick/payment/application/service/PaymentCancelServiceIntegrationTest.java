@@ -109,6 +109,33 @@ class PaymentCancelServiceIntegrationTest extends MySqlIntegrationTest {
   }
 
   @Test
+  void inventoryRejectionRefundsTheApprovedPayment() {
+    Payment payment = approvedPayment();
+    PaymentCancelCommand command = command(payment, "FULL", AMOUNT,
+        "INVENTORY_RESERVATION_RELEASED");
+    given(paymentGatewayClient.cancel(payment.getPaymentKey(), AMOUNT, "재고 예약 해제로 주문 취소",
+        command.cancelRequestUuid())).willReturn(canceled(payment, "CANCELED", 0L));
+
+    cancelService.cancel(command, NOW);
+
+    assertThat(jdbcTemplate.queryForMap(
+        "SELECT status, canceled_amount FROM payments WHERE payment_uuid = ?",
+        payment.getPaymentUuid().toString()))
+        .containsEntry("status", "CANCELED")
+        .containsEntry("canceled_amount", AMOUNT);
+    assertThat(cancelTransaction(command))
+        .containsEntry("status", "SUCCEEDED")
+        .containsEntry("requested_amount", AMOUNT)
+        .containsEntry("idempotency_key", command.cancelRequestUuid().toString())
+        .containsEntry("pg_transaction_key", "cancel-txkey")
+        .containsEntry("cancel_reason", "재고 예약 해제로 주문 취소");
+    PaymentCanceledEvent event = canceledEvent(payment);
+    assertThat(event.canceledAmount()).isEqualTo(AMOUNT);
+    assertThat(event.cancelRequestUuid()).isEqualTo(command.cancelRequestUuid().toString());
+    assertThat(event.orderItemUuids()).containsExactlyElementsOf(command.orderItemUuidStrings());
+  }
+
+  @Test
   void 주문의_환불_요청_금액이_달라도_남은_결제_금액으로_환불한다() {
     Payment payment = approvedPayment();
     PaymentCancelCommand command = command(payment, "FULL", 1_000L, "SELLER_REQUEST");

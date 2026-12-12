@@ -98,6 +98,12 @@ final class OrderEventPayloads {
         requestedAt);
   }
 
+  static OrderCancelRequestedEvent inventoryReleasedCancelRequested(Order order,
+      LocalDateTime requestedAt) {
+    return fullCancelRequested(order, SYSTEM, CancelReason.INVENTORY_RESERVATION_RELEASED, null,
+        requestedAt);
+  }
+
   static OrderCancelRequestedEvent returnApprovedCancelRequested(Order order,
       LocalDateTime requestedAt) {
     return fullCancelRequested(order, SELLER, CancelReason.SELLER_APPROVED_RETURN, null,
