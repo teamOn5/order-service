@@ -5,6 +5,7 @@ import com.teamon5.livepick.order.domain.model.OrderReturn;
 import com.teamon5.livepick.order.domain.repository.OrderReturnRepository;
 import com.teamon5.livepick.order.infrastructure.mysql.mapper.OrderReturnEntityMapper;
 import com.teamon5.livepick.order.infrastructure.mysql.repository.OrderReturnJpaRepository;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -36,5 +37,21 @@ public class OrderReturnRepositoryImpl implements OrderReturnRepository {
   public Optional<OrderReturn> findOpenByOrderShopUuid(UUID orderShopUuid) {
     return orderReturnJpaRepository.findFirstByOrderShopUuidAndStatusInOrderByIdDesc(
         orderShopUuid, OPEN_STATUSES).map(OrderReturnEntityMapper::toDomain);
+  }
+
+  @Override
+  public List<OrderReturn> findAllByOrderShopUuids(Collection<UUID> orderShopUuids) {
+    if (orderShopUuids.isEmpty()) {
+      return List.of();
+    }
+    return orderReturnJpaRepository.findAllByOrderShopUuidInOrderByIdDesc(orderShopUuids).stream()
+        .map(OrderReturnEntityMapper::toDomain)
+        .toList();
+  }
+
+  @Override
+  public Optional<OrderReturn> findLatestByOrderShopUuid(UUID orderShopUuid) {
+    return orderReturnJpaRepository.findFirstByOrderShopUuidOrderByIdDesc(orderShopUuid)
+        .map(OrderReturnEntityMapper::toDomain);
   }
 }
