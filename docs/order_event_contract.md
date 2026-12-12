@@ -42,6 +42,7 @@
 | `OrderCancelRequested` | order.events | 사용자·판매자·시스템 취소 요청 | payment |
 | `OrderCanceled` | order.events | `PaymentFailed` / `PaymentCanceled` 수신 후 취소 확정 | product, coupon, notification, live, shortform |
 | `OrderDeliveryUpdated` | order.events | 운송장 등록, 배송 상태 변경 | notification |
+| `OrderCompleted` | order.events | 구매자 구매 확정, 배송 완료 7일 후 자동 확정 | user(마이페이지), notification, 정산 (예정) |
 | `PaymentApproved` | payment.events | PG 승인 성공 | order |
 | `PaymentFailed` | payment.events | PG 결제 실패 확정 | order |
 | `PaymentCanceled` | payment.events | READY 취소, 15분 만료, 환불 성공 | order |
@@ -244,6 +245,21 @@
 | `orderItemUuids` | List\<String\> | ✅ | |
 | `updatedAt` | Instant | ✅ | |
 
+### 2-6. `OrderCompleted`
+
+- **발행 시점**: 구매자 구매 확정(`POST /api/v1/orders/{orderId}/confirm`), 마지막 배송 완료 7일 후 자동 확정. 주문 전체 단위이며 주문당 한 번만 발행한다
+- **구독**: user(마이페이지 집계), notification, 정산 (예정)
+- common-event 1.9.0(`OrderCompletedEvent`) 배포 전에는 order-service의 같은 필드 로컬 payload로 발행한다
+
+| 필드 | 타입 | 필수 | 설명 |
+|---|---|---|---|
+| `orderUuid` | String | ✅ | |
+| `orderNumber` | String | ✅ | |
+| `accountUuid` | String | ✅ | |
+| `completedBy` | String | ✅ | `BUYER` \| `SYSTEM` |
+| `items` | List\<OrderItemLine\> | ✅ | 확정된 주문 상품 전체 |
+| `completedAt` | Instant | ✅ | |
+
 ---
 
 ## 3. order 모듈이 수신을 기대하는 이벤트
@@ -325,7 +341,7 @@ OrderCreated → OrderCancelRequested → PaymentApproved(먼저 승인됨) → 
 | **payment 모듈 (결제 백로그)** | 3-1 필드 충족, `cancelRequestUuid` 반환, `PaymentCancelFailed` 신설, 결제 중 취소가 겹칠 때의 처리, `payment` payload record 작성 |
 | **product 담당** | `OrderPaid`(재고 confirm, 장바구니 정리)와 `OrderCanceled`(`wasPaid`로 release/restore 구분) 구독. 재고 예약 키 = `orderUuid` |
 | **coupon 담당** | `OrderPaid`(사용 확정)와 `OrderCanceled`(해제/복원) 구독. 쿠폰 키 = `issuedCouponUuid` |
-| **notification 담당** | `OrderCreated`, `OrderPaid`, `OrderCanceled`, `OrderDeliveryUpdated` 구독 |
+| **notification 담당** | `OrderCreated`, `OrderPaid`, `OrderCanceled`, `OrderDeliveryUpdated`, `OrderCompleted` 구독 |
 | **live / shortform 담당** | 판매 집계가 필요하면 `OrderPaid` / `OrderCanceled`의 `purchaseChannel`, `sourceContentUuid` 사용 |
 | **auth 담당** | Kafka relay 구현과 탈퇴 이벤트(최소 `accountUuid`, `withdrawnAt`) 발행 |
 | **노션 설계서** | 이벤트별 토픽(`order.created` 등) → `order.events` 단일 토픽으로 변경 반영 필요 |

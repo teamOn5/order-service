@@ -21,6 +21,7 @@ import com.teamon5.livepick.order.domain.model.PurchaseSource;
 import com.teamon5.livepick.order.domain.model.Receiver;
 import com.teamon5.livepick.ordercoupon.application.dto.CouponDiscount;
 import com.teamon5.livepick.ordercoupon.application.dto.OrderCouponInfo;
+import com.teamon5.livepick.orderevent.application.dto.OrderCompletedEvent;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
@@ -175,6 +176,22 @@ class OrderEventPayloadsTest {
     assertThat(event.restoredCoupons()).hasSize(1);
   }
 
+  @Test
+  void 구매_확정_이벤트에_확정_주체와_전체_상품과_확정_시각을_담는다() {
+    Order order = storedOrder(OrderStatus.COMPLETED, NOW.plusMinutes(1), null);
+
+    OrderCompletedEvent event = OrderEventPayloads.completed(order, OrderEventPayloads.BUYER);
+
+    assertThat(event.eventType()).isEqualTo("OrderCompleted");
+    assertThat(event.aggregateUuid()).isEqualTo(order.getOrderUuid().toString());
+    assertThat(event.orderNumber()).isEqualTo("ORD1");
+    assertThat(event.accountUuid()).isEqualTo(order.getAccountUuid().toString());
+    assertThat(event.completedBy()).isEqualTo("BUYER");
+    assertThat(event.items()).hasSize(1);
+    assertThat(event.completedAt())
+        .isEqualTo(NOW.plusDays(9).atZone(ZoneId.systemDefault()).toInstant());
+  }
+
   private static Order storedOrder(OrderStatus status, LocalDateTime paidAt,
       LocalDateTime canceledAt) {
     OrderItem item = OrderItem.restore(30L, UUID.randomUUID(), UUID.randomUUID(), null, null,
@@ -184,7 +201,7 @@ class OrderEventPayloadsTest {
         null, null, DeliveryStatus.BEFORE_PAYMENT, List.of(item));
     return Order.restore(10L, UUID.randomUUID(), "ORD1", UUID.randomUUID(), "idem",
         OrderSource.DIRECT, status, null, null, null, 0L, null, RECEIVER, List.of(shop), NOW,
-        paidAt, canceledAt, 0L);
+        paidAt, canceledAt, status == OrderStatus.COMPLETED ? NOW.plusDays(9) : null, 0L);
   }
 
   private static OrderCouponInfo couponInfo(Long orderShopId, long discountAmount) {

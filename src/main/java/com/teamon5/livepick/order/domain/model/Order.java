@@ -42,6 +42,7 @@ public class Order {
   private final LocalDateTime orderedAt;
   private LocalDateTime paidAt;
   private LocalDateTime canceledAt;
+  private LocalDateTime completedAt;
   private final List<OrderShop> shops;
   private Long version;
 
@@ -101,6 +102,17 @@ public class Order {
       OrderStatus statusBeforeCancel, UUID cancelRequestUuid, CancelReason cancelReason,
       long totalRefundedAmount, String ordererName, Receiver receiver, List<OrderShop> shops,
       LocalDateTime orderedAt, LocalDateTime paidAt, LocalDateTime canceledAt, Long version) {
+    return restore(id, orderUuid, orderNumber, accountUuid, idempotencyKey, orderSource, status,
+        statusBeforeCancel, cancelRequestUuid, cancelReason, totalRefundedAmount, ordererName,
+        receiver, shops, orderedAt, paidAt, canceledAt, null, version);
+  }
+
+  public static Order restore(Long id, UUID orderUuid, String orderNumber, UUID accountUuid,
+      String idempotencyKey, OrderSource orderSource, OrderStatus status,
+      OrderStatus statusBeforeCancel, UUID cancelRequestUuid, CancelReason cancelReason,
+      long totalRefundedAmount, String ordererName, Receiver receiver, List<OrderShop> shops,
+      LocalDateTime orderedAt, LocalDateTime paidAt, LocalDateTime canceledAt,
+      LocalDateTime completedAt, Long version) {
     Order order = new Order(orderUuid, orderNumber, accountUuid, idempotencyKey, orderSource,
         ordererName, receiver, shops, orderedAt);
     order.id = id;
@@ -111,6 +123,7 @@ public class Order {
     order.totalRefundedAmount = totalRefundedAmount;
     order.paidAt = paidAt;
     order.canceledAt = canceledAt;
+    order.completedAt = completedAt;
     order.version = version;
     return order;
   }
@@ -186,6 +199,22 @@ public class Order {
         paid ? DeliveryStatus.READY_FOR_SHIPPING : DeliveryStatus.BEFORE_PAYMENT));
     this.status = statusBeforeCancel;
     clearCancelRequest();
+  }
+
+  // 구매 확정은 결제가 끝나고 모든 쇼핑몰 묶음의 배송이 완료된 주문만 할 수 있다. 확정 후에는 취소·반품할 수 없다.
+  public void complete(LocalDateTime now) {
+    if (status != OrderStatus.PAID) {
+      throw new BusinessException(OrderErrorCode.INVALID_ORDER_STATUS_TRANSITION);
+    }
+    if (!shops.stream().allMatch(shop -> shop.getDeliveryStatus() == DeliveryStatus.DELIVERED)) {
+      throw new BusinessException(OrderErrorCode.DELIVERY_NOT_COMPLETED);
+    }
+    this.status = OrderStatus.COMPLETED;
+    this.completedAt = Objects.requireNonNull(now);
+  }
+
+  public boolean isCompleted() {
+    return status == OrderStatus.COMPLETED;
   }
 
   // 전체 취소 시 환불을 요청할 금액이다. 결제 전이면 0, 결제 후면 아직 환불하지 않은 결제액 전부다.

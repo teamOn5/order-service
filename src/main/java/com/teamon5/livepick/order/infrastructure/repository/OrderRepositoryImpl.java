@@ -116,6 +116,12 @@ public class OrderRepositoryImpl implements OrderRepository {
         .flatMap(shop -> loadSellerOrders(List.of(shop)).stream().findFirst());
   }
 
+  @Override
+  public List<UUID> findAutoCompletableOrderUuids(LocalDateTime deliveredBefore, int limit) {
+    return orderJpaRepository.findCompletableOrderUuids(OrderStatus.PAID,
+        DeliveryStatus.DELIVERED, deliveredBefore, PageRequest.of(0, limit));
+  }
+
   // 쇼핑몰 주문 수와 관계없이 주문·상품을 각각 한 번의 IN 조회로 읽는다.
   private List<SellerOrder> loadSellerOrders(List<OrderShopEntity> shops) {
     if (shops.isEmpty()) {

@@ -35,6 +35,8 @@ order:
   outbox:
     relay:
       enabled: false
+  auto-complete:
+    enabled: false
 payment:
   outbox:
     relay:

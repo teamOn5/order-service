@@ -144,3 +144,18 @@ X-Account-Id: 99999999-9999-4999-8999-999999999999
 
 ### [취소 요청] 401 - 로그인 헤더 없음 (COMMON4010)
 POST {{host}}/api/v1/orders/{{orderId}}/cancel
+
+### [구매 확정] 배송이 모두 끝난 주문 (200, 다시 보내도 같은 결과)
+POST {{host}}/api/v1/orders/{{orderId}}/confirm
+X-Account-Id: {{accountId}}
+
+### [구매 확정] 409 - 배송이 끝나지 않은 쇼핑몰이 있음 (ORDER40910)
+POST {{host}}/api/v1/orders/{{orderId}}/confirm
+X-Account-Id: {{accountId}}
+
+### [구매 확정] 404 - 남의 주문이거나 없는 주문 (ORDER4040)
+POST {{host}}/api/v1/orders/{{orderId}}/confirm
+X-Account-Id: 99999999-9999-4999-8999-999999999999
+
+### [구매 확정] 401 - 로그인 헤더 없음 (COMMON4010)
+POST {{host}}/api/v1/orders/{{orderId}}/confirm
