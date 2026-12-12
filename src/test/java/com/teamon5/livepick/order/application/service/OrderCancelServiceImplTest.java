@@ -53,8 +53,9 @@ import org.springframework.transaction.PlatformTransactionManager;
 @Import({OrderCancelServiceImpl.class, OrderCommandServiceImpl.class, OrderRepositoryImpl.class,
     OrderCouponCommandServiceImpl.class, OrderCouponRepositoryImpl.class,
     OrderEventPublishServiceImpl.class, OutboxEventRepositoryImpl.class,
-    InventoryRejectionConsumer.class, ProcessedEventRepositoryImpl.class, OrderEventServiceImpl.class,
-    PaymentCancelServiceImpl.class, PaymentEventPublishServiceImpl.class, PaymentRepositoryImpl.class,
+    InventoryRejectionConsumer.class, ProcessedEventRepositoryImpl.class,
+    OrderEventServiceImpl.class, PaymentCancelServiceImpl.class,
+    PaymentEventPublishServiceImpl.class, PaymentRepositoryImpl.class,
     PaymentTransactionRepositoryImpl.class, PaymentOutboxEventRepositoryImpl.class,
     PaymentPendingCancelRepositoryImpl.class, PaymentProcessedEventRepositoryImpl.class})
 class OrderCancelServiceImplTest extends MySqlIntegrationTest {
@@ -125,7 +126,8 @@ class OrderCancelServiceImplTest extends MySqlIntegrationTest {
     paymentEvents.handle(message);
 
     org.mockito.Mockito.verify(gateway).cancel(payment.getPaymentKey(), FINAL_AMOUNT, reason, key);
-    assertThat(jdbcTemplate.queryForMap("SELECT status, canceled_amount FROM payments WHERE payment_uuid = ?",
+    assertThat(jdbcTemplate.queryForMap(
+        "SELECT status, canceled_amount FROM payments WHERE payment_uuid = ?",
         payment.getPaymentUuid().toString())).containsEntry("status", "CANCELED")
         .containsEntry("canceled_amount", FINAL_AMOUNT);
   }
@@ -201,7 +203,8 @@ class OrderCancelServiceImplTest extends MySqlIntegrationTest {
   }
 
   private OrderCancelRequestedEvent cancelRequested(Order order) {
-    return EventJson.fromJson(cancelRequestedMessage(order), OrderCancelRequestedEvent.class).payload();
+    return EventJson.fromJson(cancelRequestedMessage(order), OrderCancelRequestedEvent.class)
+        .payload();
   }
 
   private String cancelRequestedMessage(Order order) {

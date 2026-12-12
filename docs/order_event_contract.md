@@ -302,6 +302,18 @@ coupon-service는 예약 후 1시간 동안 확정·해제 이벤트가 없으�
 - 목록 조회 뒤 결제가 먼저 반영된 주문은 건너뛰고, 결제 반영과 겹쳐 낙관적 락이 충돌하면 Consumer 재시도 때 다시 판단한다.
 - 개인정보 마스킹(`personal_info_masked_at`)은 AGENTS.md 4-1 보존 기간 결정 후 진행한다.
 
+### 3-4. 재고 확정 거절 (product-service)
+
+product-service는 재고 예약이 만료된 뒤 결제 완료 주문의 재고 확정을 거절하면 이 이벤트를 발행한다(product-service#33). common-event 봉투가 아닌 product 자체 JSON이다.
+
+| type | 토픽 / key | payload | order 처리 |
+|---|---|---|---|
+| `InventoryConfirmationRejected` | `product.events`(`livepick.inventory.product-topic`) / `orderId` | `eventId`(UUID), `type`, `orderId`(주문 UUID) | `CANCEL_REQUESTED` + `OrderCancelRequested(FULL, requestedBy=SYSTEM, reason=INVENTORY_RESERVATION_RELEASED)` |
+
+- eventId로 한 번만 처리한다. 다른 `type`은 건너뛴다.
+- 건너뛰는 조건은 3-2 쿠폰 예약 해제와 같다. 없는 주문, 이미 취소 요청 중이거나 취소된 주문은 로그만 남기고, 배송이 시작된 주문은 에러 로그를 남긴 뒤 운영자가 환불한다.
+- common-event에 재고 이벤트가 추가되면 봉투 형식으로 전환한다.
+
 ---
 
 ## 4. 시나리오별 이벤트 순서

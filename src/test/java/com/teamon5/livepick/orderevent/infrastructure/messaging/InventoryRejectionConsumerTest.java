@@ -17,7 +17,8 @@ class InventoryRejectionConsumerTest {
   void requestsCancellationOnlyOnceForDuplicateRejection() {
     var processed = mock(ProcessedEventRepository.class);
     var cancellations = mock(OrderCancelService.class);
-    var consumer = new InventoryRejectionConsumer(JsonMapper.builder().build(), processed, cancellations);
+    var consumer = new InventoryRejectionConsumer(JsonMapper.builder().build(), processed,
+        cancellations);
     UUID event = UUID.randomUUID();
     UUID order = UUID.randomUUID();
     var message = """

@@ -111,7 +111,8 @@ class PaymentCancelServiceIntegrationTest extends MySqlIntegrationTest {
   @Test
   void inventoryRejectionRefundsTheApprovedPayment() {
     Payment payment = approvedPayment();
-    PaymentCancelCommand command = command(payment, "FULL", AMOUNT, "INVENTORY_RESERVATION_RELEASED");
+    PaymentCancelCommand command = command(payment, "FULL", AMOUNT,
+        "INVENTORY_RESERVATION_RELEASED");
     given(paymentGatewayClient.cancel(payment.getPaymentKey(), AMOUNT, "재고 예약 해제로 주문 취소",
         command.cancelRequestUuid())).willReturn(canceled(payment, "CANCELED", 0L));
 
