@@ -122,6 +122,11 @@ public class OrderRepositoryImpl implements OrderRepository {
         DeliveryStatus.DELIVERED, deliveredBefore, PageRequest.of(0, limit));
   }
 
+  @Override
+  public List<UUID> findOrderUuidsByAccountAndStatus(UUID accountUuid, OrderStatus status) {
+    return orderJpaRepository.findOrderUuidsByAccountAndStatus(accountUuid, status);
+  }
+
   // 쇼핑몰 주문 수와 관계없이 주문·상품을 각각 한 번의 IN 조회로 읽는다.
   private List<SellerOrder> loadSellerOrders(List<OrderShopEntity> shops) {
     if (shops.isEmpty()) {

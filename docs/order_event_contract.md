@@ -48,7 +48,7 @@
 | `PaymentCanceled` | payment.events | READY 취소, 15분 만료, 환불 성공 | order |
 | `PaymentCancelFailed` | payment.events | 환불 실패 | order |
 | `CouponReservationCanceled` | coupon.events | 결제 완료 시 쿠폰 예약이 이미 해제돼 있음 | order |
-| (탈퇴 이벤트, 미정) | (미정) | 회원 탈퇴 | order |
+| `AccountWithdrawn` | auth.events | 회원 탈퇴 (common-event 1.10.0+) | order, user |
 
 ---
 
@@ -290,11 +290,16 @@ coupon-service는 예약 후 1시간 동안 확정·해제 이벤트가 없으�
 - 배송이 시작됐거나 이미 끝난 주문은 취소하지 않고 에러 로그만 남긴다. 환불은 운영자가 처리한다.
 - 그 밖의 `coupon.events` eventType은 처리하지 않고 건너뛴다.
 
-### 3-3. 회원 탈퇴 (auth-service, **미확정**)
+### 3-3. 회원 탈퇴 (auth-service)
 
-- 현재 auth-service는 outbox를 로그로만 내보내고(`LoggingAuthEventRelay`) 탈퇴 이벤트가 없다.
-- order가 필요로 하는 최소 필드: `accountUuid`, `withdrawnAt`
-- order 처리: `CREATED` 주문 → `OrderCancelRequested(requestedBy=SYSTEM, reason=USER_WITHDRAWN)`, 과거 주문 개인정보 마스킹(`personal_info_masked_at`)
+| eventType | 토픽 / key | payload | order 처리 |
+|---|---|---|---|
+| `AccountWithdrawn` (common-event 1.10.0+) | `auth.events` / `accountUuid` | `accountUuid`(String), `withdrawnAt` | 탈퇴 회원의 `CREATED` 주문마다 `CANCEL_REQUESTED` + `OrderCancelRequested(FULL, requestedBy=SYSTEM, reason=USER_WITHDRAWN)` |
+
+- eventId로 한 번만 처리한다. auth는 Outbox eventId를 그대로 봉투 eventId로 보내므로 재전송도 같은 이벤트로 걸러진다.
+- 결제된(`PAID` 이후) 주문은 그대로 둔다. 배송·자동 구매 확정이 그대로 진행된다.
+- 목록 조회 뒤 결제가 먼저 반영된 주문은 건너뛰고, 결제 반영과 겹쳐 낙관적 락이 충돌하면 Consumer 재시도 때 다시 판단한다.
+- 개인정보 마스킹(`personal_info_masked_at`)은 AGENTS.md 4-1 보존 기간 결정 후 진행한다.
 
 ---
 
@@ -343,5 +348,5 @@ OrderCreated → OrderCancelRequested → PaymentApproved(먼저 승인됨) → 
 | **coupon 담당** | `OrderPaid`(사용 확정)와 `OrderCanceled`(해제/복원) 구독. 쿠폰 키 = `issuedCouponUuid` |
 | **notification 담당** | `OrderCreated`, `OrderPaid`, `OrderCanceled`, `OrderDeliveryUpdated`, `OrderCompleted` 구독 |
 | **live / shortform 담당** | 판매 집계가 필요하면 `OrderPaid` / `OrderCanceled`의 `purchaseChannel`, `sourceContentUuid` 사용 |
-| **auth 담당** | Kafka relay 구현과 탈퇴 이벤트(최소 `accountUuid`, `withdrawnAt`) 발행 |
+| **auth 담당** | Kafka relay 구현과 탈퇴 이벤트(최소 `accountUuid`, `withdrawnAt`) 발행. **완료**: auth #30·#33, `auth.events` / `AccountWithdrawn` |
 | **노션 설계서** | 이벤트별 토픽(`order.created` 등) → `order.events` 단일 토픽으로 변경 반영 필요 |

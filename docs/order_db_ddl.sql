@@ -37,7 +37,7 @@ CREATE TABLE orders (
     status                VARCHAR(30)  NOT NULL COMMENT 'CREATED | PAID | CANCEL_REQUESTED | PARTIALLY_CANCELED | CANCELED | COMPLETED',
     status_before_cancel  VARCHAR(30)  NULL     COMMENT 'CANCEL_REQUESTED 직전 상태. PaymentCancelFailed 수신 시 이 값으로 복귀',
     cancel_request_uuid   CHAR(36)     NULL     COMMENT '처리 중인 취소 요청 키 (OrderCancelRequested.cancelRequestUuid). 결과 이벤트와 대조, 완료 시 NULL',
-    cancel_reason         VARCHAR(30)  NULL     COMMENT '처리 중인 취소 요청 사유 BUYER_REQUEST | SELLER_REQUEST | COUPON_RESERVATION_RELEASED. OrderCanceled.reason으로 보냄, 완료 시 NULL',
+    cancel_reason         VARCHAR(30)  NULL     COMMENT '처리 중인 취소 요청 사유 BUYER_REQUEST | SELLER_REQUEST | COUPON_RESERVATION_RELEASED | USER_WITHDRAWN. OrderCanceled.reason으로 보냄, 완료 시 NULL',
 
     -- 금액 (불변식: final_payment_amount = total_product_amount - total_discount_amount + total_delivery_fee)
     total_regular_amount  BIGINT       NOT NULL COMMENT '정상가 합계 (구 전체금액, 화면 표시용)',
@@ -56,7 +56,7 @@ CREATE TABLE orders (
     address_detail        VARCHAR(255) NULL,
     address_alias         VARCHAR(20)  NULL     COMMENT 'user-service 배송지 별칭 스냅샷',
     source_address_uuid   CHAR(36)     NULL     COMMENT '저장 배송지에서 가져온 경우 user_delivery_addresses.public_id',
-    personal_info_masked_at DATETIME(6) NULL    COMMENT '탈퇴(auth.user.soft-deleted) 후 개인정보 마스킹 시각',
+    personal_info_masked_at DATETIME(6) NULL    COMMENT '탈퇴(auth.events AccountWithdrawn) 후 개인정보 마스킹 시각',
 
     ordered_at            DATETIME(6)  NOT NULL,
     paid_at               DATETIME(6)  NULL,

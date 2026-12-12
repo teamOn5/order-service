@@ -39,6 +39,11 @@ public interface OrderJpaRepository extends JpaRepository<OrderEntity, Long> {
       @Param("delivered") DeliveryStatus delivered,
       @Param("deliveredBefore") LocalDateTime deliveredBefore, Pageable pageable);
 
+  @Query("SELECT o.orderUuid FROM OrderEntity o WHERE o.accountUuid = :accountUuid"
+      + " AND o.status = :status ORDER BY o.id")
+  List<UUID> findOrderUuidsByAccountAndStatus(@Param("accountUuid") UUID accountUuid,
+      @Param("status") OrderStatus status);
+
   // 조건에 맞으면 1, 다른 트랜잭션이 먼저 바꿨으면 0을 돌려준다.
   @Modifying(flushAutomatically = true)
   @Query("UPDATE OrderEntity o SET o.version = o.version + 1"

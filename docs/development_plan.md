@@ -45,7 +45,7 @@
 | O-20 | 5. 취소 | feat : 판매자 주문 취소 API | O-17·19 | - | 완료 | #90 |
 | O-21 | 5. 취소 | feat : 부분 취소 (정책 확정 후) | - | - | 보류 (4-1 부분 취소 정책) | - |
 | O-22 | 6. 배송 | feat : 판매자 송장 등록·배송 상태 변경 API | O-15·19 | - | 완료 | #94 |
-| O-23 | 7. 연동·운영 | feat : 회원 탈퇴 시 주문 처리와 개인정보 마스킹 | - | - | 보류 (AU-1·2, 보존 기간) | - |
+| O-23 | 7. 연동·운영 | feat : 회원 탈퇴 시 미결제 주문 취소 요청 | - | AU-1·2 | 완료 (마스킹은 4-1 보존 기간 결정 후 별도) | #199 |
 | O-24 | 7. 연동·운영 | chore : Gateway 주문 API 라우팅 추가 | - | gateway 담당 | 진행 | gateway-server#3 |
 | O-25 | 7. 연동·운영 | feat : common-auth 적용과 X-Internal-Token·경로 권한 검증 | - | GW-2 | 진행 | #166 |
 | O-26 | 7. 연동·운영 | feat : 재고·쿠폰 예약 Feign 클라이언트 연동 | O-11·12 | PR-2, CP-1·2, coupon-service#65 | 완료 | #168 |
@@ -402,17 +402,20 @@ coupon-service의 할인 계산과 쿠폰 예약·해제를 동기 호출한다.
 #### background
 - 권한 확인은 O-19를 쓴다.
 
-### O-23 · feat : 회원 탈퇴 시 주문 처리와 개인정보 마스킹
+### O-23 · feat : 회원 탈퇴 시 미결제 주문 취소 요청
 
 #### summary
-회원 탈퇴 이벤트를 받아 미결제 주문은 취소 요청하고, 보존 기간이 지난 주문의 수령인 정보를 마스킹한다.
+회원 탈퇴 이벤트(`auth.events` / `AccountWithdrawn`)를 받아 탈퇴 회원의 결제 전(`CREATED`) 주문을 시스템 사유로 취소 요청한다.
 
 #### changes
-- 탈퇴 이벤트 Consumer, 미결제 주문 `OrderCancelRequested`
-- `personal_info_masked_at` 기준 마스킹
+- `auth.events` Consumer, eventId 멱등 처리
+- `CREATED` 주문마다 `OrderCancelRequested(FULL, requestedBy=SYSTEM, reason=USER_WITHDRAWN)`
+- payment PG 취소 사유 문구에 `USER_WITHDRAWN` 추가
 
 #### background
-- **보류**: AU-1 Kafka relay, AU-2 탈퇴 이벤트, 4-1 보존 기간 결정 필요.
+- AU-1·AU-2 완료(auth #30·#33, common-event 1.10.0).
+- 결제된 주문은 그대로 둔다(배송·자동 구매 확정 진행).
+- 개인정보 마스킹(`personal_info_masked_at`)은 4-1 보존 기간 결정 후 별도 이슈로 진행한다.
 
 ### O-24 · chore : Gateway 주문 API 라우팅 추가
 

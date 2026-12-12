@@ -98,6 +98,11 @@ final class OrderEventPayloads {
         requestedAt);
   }
 
+  static OrderCancelRequestedEvent withdrawnCancelRequested(Order order,
+      LocalDateTime requestedAt) {
+    return fullCancelRequested(order, SYSTEM, CancelReason.USER_WITHDRAWN, null, requestedAt);
+  }
+
   private static OrderCancelRequestedEvent fullCancelRequested(Order order, String requestedBy,
       CancelReason reason, String reasonDetail, LocalDateTime requestedAt) {
     List<String> orderItemUuids = order.getShops().stream()
