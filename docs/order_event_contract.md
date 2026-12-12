@@ -28,7 +28,7 @@
 |---|---|---|---|
 | `order.events` | order 모듈 | `ORDER` | `orderUuid` |
 | `payment.events` | payment 모듈 | `PAYMENT` | `paymentUuid` (주문 1건 = 결제 1건이므로 주문 단위 순서도 보장) |
-| `coupon.events` | coupon-service | `COUPON` | `userCouponUuid` (예약 취소 이벤트) |
+| `coupon.events` | coupon-service | `COUPON` | `orderUuid` (예약 취소 이벤트, common-event 1.8.1+) |
 | (미정) | auth-service | `USER` | `accountUuid` |
 
 > 노션 설계서의 `order.created`, `order.paid` 같은 **이벤트별 토픽은 폐기**한다. 이 문서와 `AGENTS.md`에서 `order.created`처럼 쓴 표기는 "`order.events` 토픽의 `OrderCreated` 이벤트"를 뜻한다.
@@ -249,7 +249,7 @@
 
 - **발행 시점**: 구매자 구매 확정(`POST /api/v1/orders/{orderId}/confirm`), 마지막 배송 완료 7일 후 자동 확정. 주문 전체 단위이며 주문당 한 번만 발행한다
 - **구독**: user(마이페이지 집계), notification, 정산 (예정)
-- common-event 1.9.0(`OrderCompletedEvent`) 배포 전에는 order-service의 같은 필드 로컬 payload로 발행한다
+- payload 클래스: common-event `OrderCompletedEvent` (1.9.0+)
 
 | 필드 | 타입 | 필수 | 설명 |
 |---|---|---|---|
@@ -284,7 +284,7 @@ coupon-service는 예약 후 1시간 동안 확정·해제 이벤트가 없으�
 
 | eventType | 필수 필드 | order 처리 |
 |---|---|---|
-| `CouponReservationCanceled` (common-event 1.8.0) | `orderUuid`, `userCouponUuid`, `shopUuid`, `reason`(`PAID_AFTER_RESERVATION_RELEASED`), `canceledAt` | `CANCEL_REQUESTED` + `OrderCancelRequested(FULL, requestedBy=SYSTEM, reason=COUPON_RESERVATION_RELEASED)` |
+| `CouponReservationCanceled` (common-event 1.8.1+) | `orderUuid`, `shopUuid`, `reason`(`PAID_AFTER_RESERVATION_RELEASED`), `canceledAt` | `CANCEL_REQUESTED` + `OrderCancelRequested(FULL, requestedBy=SYSTEM, reason=COUPON_RESERVATION_RELEASED)` |
 
 - 쿠폰이 여러 장이면 장마다 이벤트가 온다. 첫 이벤트만 취소를 요청하고, 이미 취소 요청 중이거나 취소된 주문이면 건너뛴다.
 - 배송이 시작됐거나 이미 끝난 주문은 취소하지 않고 에러 로그만 남긴다. 환불은 운영자가 처리한다.
