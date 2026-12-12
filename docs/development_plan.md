@@ -45,11 +45,15 @@
 | O-20 | 5. 취소 | feat : 판매자 주문 취소 API | O-17·19 | - | 완료 | #90 |
 | O-21 | 5. 취소 | feat : 부분 취소 (정책 확정 후) | - | - | 보류 (4-1 부분 취소 정책) | - |
 | O-22 | 6. 배송 | feat : 판매자 송장 등록·배송 상태 변경 API | O-15·19 | - | 완료 | #94 |
-| O-23 | 7. 연동·운영 | feat : 회원 탈퇴 시 주문 처리와 개인정보 마스킹 | - | - | 보류 (AU-1·2, 보존 기간) | - |
+| O-23 | 7. 연동·운영 | feat : 회원 탈퇴 시 미결제 주문 취소 요청 | - | AU-1·2 | 완료 (마스킹은 4-1 보존 기간 결정 후 별도) | #199 |
 | O-24 | 7. 연동·운영 | chore : Gateway 주문 API 라우팅 추가 | - | gateway 담당 | 진행 | gateway-server#3 |
 | O-25 | 7. 연동·운영 | feat : common-auth 적용과 X-Internal-Token·경로 권한 검증 | - | GW-2 | 진행 | #166 |
 | O-26 | 7. 연동·운영 | feat : 재고·쿠폰 예약 Feign 클라이언트 연동 | O-11·12 | PR-2, CP-1·2, coupon-service#65 | 완료 | #168 |
 | O-27 | 7. 연동·운영 | feat : 쿠폰 예약 해제 후 결제 완료 시 주문 시스템 취소 | O-17·26 | common-event 1.8.0 | 진행 | #172 |
+| O-28 | 7. 연동·운영 | feat : 쇼핑몰·판매자 권한·배송지 실제 Feign 연동 | O-10·19 | SH-1·5, US-1 | 완료 | #188 |
+| O-29 | 6. 배송 | feat : 구매자 주문 응답에 배송 정보 추가 | O-08·22 | - | 완료 | #190 |
+| O-30 | 6. 배송 | feat : 구매 확정 API와 배송 완료 7일 후 자동 구매 확정 | O-22 | common-event 1.9.0 | 완료 | #192 |
+| O-31 | 5. 취소 | feat : 반품 신청과 판매자 승인·거절 | O-22·30 | - | 완료 | #201 |
 
 권장 착수 순서: 0단계(O-01~03) → 1단계(O-04~07) → 2단계 조회(O-08·09) → 3단계 생성(타 팀 API는 local 대체 구현으로 먼저) → 4~6단계.
 
@@ -399,17 +403,20 @@ coupon-service의 할인 계산과 쿠폰 예약·해제를 동기 호출한다.
 #### background
 - 권한 확인은 O-19를 쓴다.
 
-### O-23 · feat : 회원 탈퇴 시 주문 처리와 개인정보 마스킹
+### O-23 · feat : 회원 탈퇴 시 미결제 주문 취소 요청
 
 #### summary
-회원 탈퇴 이벤트를 받아 미결제 주문은 취소 요청하고, 보존 기간이 지난 주문의 수령인 정보를 마스킹한다.
+회원 탈퇴 이벤트(`auth.events` / `AccountWithdrawn`)를 받아 탈퇴 회원의 결제 전(`CREATED`) 주문을 시스템 사유로 취소 요청한다.
 
 #### changes
-- 탈퇴 이벤트 Consumer, 미결제 주문 `OrderCancelRequested`
-- `personal_info_masked_at` 기준 마스킹
+- `auth.events` Consumer, eventId 멱등 처리
+- `CREATED` 주문마다 `OrderCancelRequested(FULL, requestedBy=SYSTEM, reason=USER_WITHDRAWN)`
+- payment PG 취소 사유 문구에 `USER_WITHDRAWN` 추가
 
 #### background
-- **보류**: AU-1 Kafka relay, AU-2 탈퇴 이벤트, 4-1 보존 기간 결정 필요.
+- AU-1·AU-2 완료(auth #30·#33, common-event 1.10.0).
+- 결제된 주문은 그대로 둔다(배송·자동 구매 확정 진행).
+- 개인정보 마스킹(`personal_info_masked_at`)은 4-1 보존 기간 결정 후 별도 이슈로 진행한다.
 
 ### O-24 · chore : Gateway 주문 API 라우팅 추가
 
@@ -428,3 +435,66 @@ gateway-server에 주문 API 라우팅을 추가한다. (gateway-server 저장�
 - live-service #36과 같은 방식이다.
 - 진행 상황: 구매자(`/api/v1/orders/**`) 라우트와 Swagger 카탈로그(`/api/order/v3/api-docs`)는 gateway-server develop에 있다. 판매자 라우트는 gateway-server#3으로 추가한다. 결제 라우트는 결제 API 경로 확정 후 추가한다(P-16).
 - 판매자 경로와 다른 서비스 판매자 경로(`/api/v1/seller/shops/*/lives/**` 등)가 겹치지 않는지 확인한다.
+
+### O-28 · feat : 쇼핑몰·판매자 권한·배송지 실제 Feign 연동
+
+#### summary
+쿠폰 연동 테스트(#177·#181) 때문에 모든 프로필에서 켜 둔 쇼핑몰·판매자 권한·배송지 고정 구현을 `local` 전용으로 되돌리고, 나머지 프로필은 shop-service·user-service 내부 API를 부른다.
+
+#### changes
+- `ShopClientAdapter`, `ShopAuthorizationClientAdapter`를 `!local` 빈으로 등록, `LocalShopClient`·`LocalShopAuthorizationClient`는 `local` 전용
+- user-service 배송지 내부 API(`/internal/users/{accountUuid}/addresses/{addressUuid}`, `/default`) Feign 클라이언트와 `AddressClientAdapter` 추가. 404는 배송지 없음, 그 밖의 실패는 502. `LocalAddressClient`는 `local` 전용, `UnavailableAddressClient` 삭제
+
+#### background
+- 판매자 권한 확인이 항상 `OWNER`라 누구나 다른 쇼핑몰 주문을 조회·취소·발송 처리할 수 있던 문제를 막는다.
+- 제외: 상품 조회·재고 예약. product 내부 API에 옵션별 정가·판매가가 없어(PR-10) 상품은 고정 구현을 유지하고, 고정 상품 ID로는 실제 재고 예약이 실패하므로 재고 호출도 상품 연동 때 함께 켠다. 쇼핑몰 소속 확인 생략(#181)도 그때 되돌린다.
+- 쇼핑몰 응답에 로고·배송비 정책이 없어 배송비는 0원으로 계산된다(SH-1·SH-2).
+
+### O-29 · feat : 구매자 주문 응답에 배송 정보 추가
+
+#### summary
+구매자 주문 목록·상세의 쇼핑몰 묶음(`OrderShopResponse`)에 택배사·송장번호·발송 시각·배송 완료 시각을 추가한다.
+
+#### changes
+- `OrderShopResponse`에 `courierCompany`, `trackingNumber`, `shippedAt`, `deliveredAt` 추가 (발송 전이면 null)
+
+#### background
+- 판매자 응답에는 있는데 구매자 응답에는 없어 프론트 배송 조회 화면이 택배사·송장번호를 보여주지 못한다.
+- O-22에서 저장하는 `Shipment`를 그대로 쓴다. DB·이벤트 변경 없음. 택배사 연동 배송 이력은 제외.
+
+### O-30 · feat : 구매 확정 API와 배송 완료 7일 후 자동 구매 확정
+
+#### summary
+구매자가 배송이 끝난 주문의 구매를 확정하고(`POST /api/v1/orders/{orderId}/confirm`), 확정하지 않은 주문은 마지막 배송 완료 7일 뒤 시스템이 확정한다. 확정되면 `OrderCompleted`를 발행한다.
+
+#### changes
+- [1/3] `Order.complete()`: `PAID`이고 모든 쇼핑몰 묶음이 `DELIVERED`일 때만 `COMPLETED`, 아니면 409(`ORDER4090`, `ORDER40910`). DDL에만 있던 `orders.completed_at`을 엔티티·도메인에 연결, 주문 상세 응답에 `completedAt` 추가
+- [2/3] 구매자 구매 확정 API. 이미 확정된 주문은 같은 결과를 200으로 돌려주고 이벤트를 다시 남기지 않는다. 같은 트랜잭션에 Outbox `OrderCompleted`(`completedBy=BUYER`) 저장
+- [3/3] 배송 완료 7일이 지난 `PAID` 주문을 배치로 확정하는 스케줄러(`completedBy=SYSTEM`)
+
+#### background
+- 확정 단위는 주문 전체다. 쇼핑몰별 확정은 부분 확정·정산 정책이 정해진 뒤 다룬다.
+- `OrderCompletedEvent`는 common-module#42로 common-event 1.9.0에 추가했다. 처음에는 같은 필드·eventType의 로컬 payload로 발행했고, #197에서 공통 클래스로 바꿨다.
+- 구독 예정: user-service 마이페이지 집계, notification, 정산. 모르는 eventType은 각 컨슈머가 무시하므로 먼저 발행해도 영향이 없다.
+
+### O-31 · feat : 반품 신청과 판매자 승인·거절
+
+#### summary
+구매자가 배송 완료된 주문의 반품을 신청하고, 판매자가 승인하면 기존 취소 경로(`OrderCancelRequested`, reason `SELLER_APPROVED_RETURN`)로 전액 환불을 요청한다. 거절하면 배송 완료로 돌아간다.
+
+#### changes
+- [1/8] 주문 반품 상태 전이(신청·거절·승인·환불 완료·환불 실패), 취소 사유 `SELLER_APPROVED_RETURN`, 반품 에러 코드
+- [2/8] 반품 도메인(`OrderReturn`, 사유·회수 방법·상태, 구매자 귀책 반품 배송비)
+- [3/8] `order_returns` 테이블과 저장소
+- [4/8] 구매자 반품 신청·조회 서비스, 반품 신청 중 자동 구매 확정 제외
+- [5/8] 구매자 반품 신청·조회 API
+- [6/8] 판매자 반품 승인·거절 서비스, payment 취소 사유 문구
+- [7/8] 판매자 반품 승인·거절 API
+- [8/8] 환불 결과 이벤트로 반품 완료·복귀, 이벤트 계약 문서
+
+#### background
+- 단일 쇼핑몰 주문의 전체 반품만 받는다. 여러 쇼핑몰 주문·상품 단위 반품은 부분 환불이라 4-1 결정과 payment 부분 환불 지원 후 확장한다.
+- 환불은 전액이다. 구매자 귀책(단순 변심, 사이즈·색상) 반품 배송비 6,000원은 기록만 하고 환불액에서 빼지 않는다.
+- 반품은 배송 완료 후 구매 확정 전에만 신청할 수 있고, 신청 중에는 자동 구매 확정에서 빠진다. 거절되면 배송 완료로 돌아가 다시 확정 대상이 된다.
+- 첨부 사진·회수지는 저장소·주소 연동이 정해지면 추가한다. 회수지는 주문 배송지를 쓴다.
+- 환불이 끝나면 주문 `CANCELED`, 쇼핑몰 묶음 배송 `RETURNED`, 상품 `REFUNDED`. 환불이 실패하면 반품 요청으로 돌아가 다시 승인할 수 있다.

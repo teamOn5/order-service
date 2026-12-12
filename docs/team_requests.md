@@ -51,13 +51,14 @@
 | PR-7 | P1 | `OrderCanceled` 구독 → `wasPaid=false`면 예약 해제, `true`면 재고 복원 | 이벤트 계약 2-4. **`OrderCancelRequested`에는 반응하지 않음** |
 | PR-8 | P1 | 장바구니 테이블 정리(`Untitled`, `Untitled2` → 정식 이름), 장바구니 항목에 **`purchase_channel`**, **`source_content_uuid`** 저장 | 장바구니 주문도 상품별 구매 경로(라이브/숏폼/상품페이지)를 주문에 넘기기 위함 |
 | PR-9 | P1 | 예약 `expires_at`은 결제 만료(15분)보다 **길게** (예: 30분) | 결제 만료 → 주문 취소 → 해제가 정상 경로. 예약 만료는 최종 안전장치 |
+| PR-10 | **P0** | 주문용 상품 조회 내부 API: `(productUuid, optionCombinationUuid)` 여러 건을 한 번에 받아 옵션별 **정가·판매가**(옵션 추가금 반영), 주문 가능 여부, 옵션명, 대표 이미지, `shop_uuid` 반환 | 현재 `/internal/v1/products`는 최저가·최고가만 있어 주문 금액을 계산할 수 없다. 이 API가 생기면 order의 상품 조회·재고 예약을 실제 호출로 바꾼다(O-28 제외 범위) |
 
 **[order 구현 형식]** order의 Feign 클라이언트는 아래 형식으로 호출한다 (PR-2).
 
 | API | 요청 | 응답 |
 |---|---|---|
-| `POST /internal/stocks/reserve` | `{ "orderUuid", "items": [ { "productUuid", "optionCombinationUuid", "quantity" } ] }` (옵션 없는 상품은 `optionCombinationUuid`가 null) | 성공 200, 하나라도 재고가 부족하면 전체 실패 409 |
-| `POST /internal/stocks/release` | `{ "orderUuid" }` | 성공 200. 이미 해제했거나 예약이 없어도 200 |
+| `POST /internal/stocks/reserve` | `{ "orderUuid", "items": [ { "productUuid", "optionCombinationUuid", "quantity" } ] }` (옵션 없는 상품은 `optionCombinationUuid`가 null) | 본문 없음. 성공 200, 하나라도 재고가 부족하면 전체 실패 409 |
+| `POST /internal/stocks/release` | `{ "orderUuid" }` | 본문 없음. 성공 200. 이미 해제했거나 예약이 없어도 200 |
 
 **[회신]**
 - 옵션 없는 상품에도 **기본 옵션조합이 항상 생기는지** (생기면 주문의 `option_combination_uuid`를 NOT NULL로 변경)
@@ -97,12 +98,12 @@
 | CP-7 | P1 | `OrderPaid`(confirm) / `OrderCanceled`(`wasPaid`로 해제·복원 구분) 구독 | 이벤트 계약 2-2, 2-4 |
 | CP-8 | P1 | 예약 만료 시각 (결제 만료 15분보다 길게, 예: 30분) | 최종 안전장치 |
 
-**[order 구현 형식]** order의 Feign 클라이언트는 아래 형식으로 호출한다. 예약은 coupon-service#65 형식이고, 나머지 둘은 요청이다.
+**[order 구현 형식]** order의 Feign 클라이언트는 아래 형식으로 호출한다. 예약은 coupon-service#68 `InternalUserCouponReservationController` 형식이고, 해제는 요청이다. 응답 본문은 `ApiResponse`로 감싸지 않는다. quote(CP-2)가 없어 지금은 호출하지 않고 예약 응답의 `discountAmount`로 주문 금액을 계산한다. 쿠폰 이름·정책은 임시 값(이름 "쿠폰", 할인액만큼의 정액)으로 저장한다.
 
 | API | 요청 | 응답 |
 |---|---|---|
-| `POST /internal/v1/user-coupons/{userCouponId}/reservations` | `{ "orderId", "userId", "shopId", "orderAmount" }` | 200. 에러 코드는 coupon-service#65 그대로 |
-| `POST /internal/v1/user-coupons/{userCouponId}/quote` (CP-2) | `{ "userId", "shopId", "orderAmount" }` | `ApiResponse` data: `couponId`, `couponName`, `couponDescription`, `discountType`(`FIXED`·`PERCENT`), `fixedDiscountAmount`, `discountRate`, `maxDiscountAmount`, `minimumOrderAmount`, `discountAmount`. 쓸 수 없으면 예약과 같은 에러 코드 |
+| `POST /internal/v1/user-coupons/{userCouponId}/reservations` | `{ "orderId", "userId", "shopId", "orderAmount" }` | 200, 본문 `userCouponId`, `status`, `discountAmount`, `reservedAt`. 에러 코드는 coupon-service#65 그대로 |
+| (미사용) `POST /internal/v1/user-coupons/{userCouponId}/quote` (CP-2) | `{ "userId", "shopId", "orderAmount" }` | 본문: `couponId`, `couponName`, `couponDescription`, `discountType`(`FIXED`·`PERCENT`), `fixedDiscountAmount`, `discountRate`, `maxDiscountAmount`, `minimumOrderAmount`, `discountAmount`. 쓸 수 없으면 예약과 같은 에러 코드 |
 | `POST /internal/v1/user-coupons/reservations/release` (CP-1) | `{ "orderId" }` | 주문의 예약을 모두 해제하고 200. 예약이 없어도 200 |
 
 **[회신]** 내부 API 경로·요청/응답 초안, 부분 취소 시 쿠폰 복원 정책(쇼핑몰 최소주문금액 미달 시 등)
@@ -139,10 +140,10 @@
 
 | # | 우선 | 요청 | 이유 |
 |---|---|---|---|
-| AU-1 | P1 | Outbox **Kafka relay 구현** | 현재 `LoggingAuthEventRelay`라 이벤트가 로그로만 나감 |
-| AU-2 | P1 | **회원 탈퇴 이벤트** 발행 (최소 `accountUuid`, `withdrawnAt`, aggregateType `USER`) | 탈퇴 회원의 미결제 주문 취소, 개인정보 마스킹 |
+| AU-1 | P1 | Outbox **Kafka relay 구현** | 현재 `LoggingAuthEventRelay`라 이벤트가 로그로만 나감. **완료**: auth #30 (`ACCOUNT_WITHDRAWN`만 Kafka 발행) |
+| AU-2 | P1 | **회원 탈퇴 이벤트** 발행 (최소 `accountUuid`, `withdrawnAt`, aggregateType `USER`) | 탈퇴 회원의 미결제 주문 취소, 개인정보 마스킹. **완료**: common-event 1.10.0 `AccountWithdrawnEvent`, auth #33 |
 
-**[회신]** 탈퇴 이벤트 이름·토픽 (예: `auth.events` / `AccountWithdrawn`)
+**[회신]** 탈퇴 이벤트 이름·토픽: `auth.events` / `AccountWithdrawn` (key `accountUuid`)
 
 ---
 
@@ -193,5 +194,5 @@
 - [ ] coupon: 예약 3단계 API 초안, 부분 취소 시 복원 정책
 - [ ] shop: shop 쿠폰 테이블 처리
 - [ ] user: 배송지 API 응답 필드, 실명 제공 여부
-- [ ] auth: 탈퇴 이벤트 이름·토픽
+- [x] auth: 탈퇴 이벤트 이름·토픽
 - [ ] payment: READY 처리 방식, 이벤트 이름, 승인·취소 겹침 처리

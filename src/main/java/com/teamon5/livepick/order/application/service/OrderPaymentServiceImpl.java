@@ -3,9 +3,12 @@ package com.teamon5.livepick.order.application.service;
 import com.msa.common.core.error.BusinessException;
 import com.msa.common.core.error.ErrorCode;
 import com.teamon5.livepick.order.domain.enums.CancelReason;
+import com.teamon5.livepick.order.domain.enums.ReturnStatus;
 import com.teamon5.livepick.order.domain.exception.OrderErrorCode;
 import com.teamon5.livepick.order.domain.model.Order;
+import com.teamon5.livepick.order.domain.model.OrderReturn;
 import com.teamon5.livepick.order.domain.repository.OrderRepository;
+import com.teamon5.livepick.order.domain.repository.OrderReturnRepository;
 import com.teamon5.livepick.ordercoupon.application.dto.OrderCouponInfo;
 import com.teamon5.livepick.ordercoupon.application.service.OrderCouponQueryService;
 import com.teamon5.livepick.orderevent.application.service.OrderEventPublishService;
@@ -30,6 +33,7 @@ public class OrderPaymentServiceImpl implements OrderPaymentService {
       OrderErrorCode.INVALID_ORDER_AMOUNT);
 
   private final OrderRepository orderRepository;
+  private final OrderReturnRepository orderReturnRepository;
   private final OrderCouponQueryService orderCouponQueryService;
   private final OrderEventPublishService orderEventPublishService;
 
@@ -98,11 +102,18 @@ public class OrderPaymentServiceImpl implements OrderPaymentService {
     Order order = found.get();
     // 확정하면 요청 사유가 지워지므로 먼저 읽는다.
     CancelReason reason = cancelReason(order);
+    boolean returnCancel = order.isReturnCancelRequested();
     if (!transition(order, () -> order.confirmCancel(cancelRequestUuid, refundedAmount,
         canceledAt), "PaymentCanceled")) {
       return;
     }
     Order saved = orderRepository.save(order);
+    if (returnCancel) {
+      approvedReturns(saved).forEach(orderReturn -> {
+        orderReturn.complete(canceledAt);
+        orderReturnRepository.save(orderReturn);
+      });
+    }
     orderEventPublishService.publish(OrderEventPayloads.cancelConfirmed(saved, coupons(saved),
         refundedAmount, reason, cancelRequestUuid));
   }
@@ -115,11 +126,27 @@ public class OrderPaymentServiceImpl implements OrderPaymentService {
       return;
     }
     Order order = found.get();
+    boolean returnCancel = order.isReturnCancelRequested();
     if (!transition(order, () -> order.revertCancelRequest(cancelRequestUuid),
         "PaymentCancelFailed")) {
       return;
     }
-    orderRepository.save(order);
+    Order saved = orderRepository.save(order);
+    // 환불이 실패한 반품은 신청 상태로 돌려 판매자가 다시 승인할 수 있게 한다.
+    if (returnCancel) {
+      approvedReturns(saved).forEach(orderReturn -> {
+        orderReturn.revertApproval();
+        orderReturnRepository.save(orderReturn);
+      });
+    }
+  }
+
+  private List<OrderReturn> approvedReturns(Order order) {
+    return order.getShops().stream()
+        .map(shop -> orderReturnRepository.findOpenByOrderShopUuid(shop.getOrderShopUuid()))
+        .flatMap(Optional::stream)
+        .filter(orderReturn -> orderReturn.getStatus() == ReturnStatus.APPROVED)
+        .toList();
   }
 
   // 사유 컬럼을 추가하기 전에 요청된 취소는 사유가 없다. 구매자 요청으로 보고 남긴다.

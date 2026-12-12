@@ -30,9 +30,12 @@ class LocalCouponClientTest {
   private final LocalCouponClient client = new LocalCouponClient();
 
   @Test
-  void 쇼핑몰_쿠폰을_주문_금액에_적용한_할인액과_스냅샷을_돌려준다() {
-    CouponQuote fixed = client.quote(ACCOUNT, FIXED_5000, ACTIVE_SHOP, 30_000L);
-    CouponQuote percent = client.quote(ACCOUNT, PERCENT_12_5, ACTIVE_SHOP, 100_000L);
+  void 예약하면서_쇼핑몰_쿠폰을_주문_금액에_적용한_할인액과_스냅샷을_돌려준다() {
+    List<CouponQuote> quotes = client.reserve(UUID.randomUUID(), ACCOUNT, List.of(
+        new CouponReservation(FIXED_5000, ACTIVE_SHOP, 30_000L),
+        new CouponReservation(PERCENT_12_5, ACTIVE_SHOP, 100_000L)));
+    CouponQuote fixed = quotes.get(0);
+    CouponQuote percent = quotes.get(1);
 
     assertThat(fixed.userCouponUuid()).isEqualTo(FIXED_5000);
     assertThat(fixed.discountPolicy().discountType()).isEqualTo(DiscountType.FIXED);
@@ -42,10 +45,11 @@ class LocalCouponClientTest {
 
   @Test
   void 없거나_만료됐거나_다른_쇼핑몰이거나_최소_주문금액_미만이면_쓸_수_없다() {
-    assertNotApplicable(() -> client.quote(ACCOUNT, UUID.randomUUID(), ACTIVE_SHOP, 50_000L));
-    assertNotApplicable(() -> client.quote(ACCOUNT, EXPIRED, ACTIVE_SHOP, 50_000L));
-    assertNotApplicable(() -> client.quote(ACCOUNT, CLOSED_SHOP_FIXED, ACTIVE_SHOP, 50_000L));
-    assertNotApplicable(() -> client.quote(ACCOUNT, FIXED_5000, ACTIVE_SHOP, 29_999L));
+    assertNotApplicable(() -> reserve(UUID.randomUUID(), 50_000L));
+    assertNotApplicable(() -> reserve(EXPIRED, 50_000L));
+    assertNotApplicable(() -> reserve(CLOSED_SHOP_FIXED, 50_000L));
+    assertNotApplicable(() -> reserve(FIXED_5000, 29_999L));
+    assertThatNoException().isThrownBy(() -> reserve(FIXED_5000, 30_000L));
   }
 
   @Test
@@ -107,6 +111,11 @@ class LocalCouponClientTest {
     assertThat(results).filteredOn(result -> result != null).hasSize(19)
         .allSatisfy(result -> assertThat(result).isInstanceOf(BusinessException.class)
             .extracting("errorCode").isEqualTo(OrderCouponErrorCode.COUPON_ALREADY_RESERVED));
+  }
+
+  private List<CouponQuote> reserve(UUID userCouponUuid, long orderAmount) {
+    return client.reserve(UUID.randomUUID(), ACCOUNT,
+        List.of(new CouponReservation(userCouponUuid, ACTIVE_SHOP, orderAmount)));
   }
 
   private void assertNotApplicable(ThrowingCallable callable) {

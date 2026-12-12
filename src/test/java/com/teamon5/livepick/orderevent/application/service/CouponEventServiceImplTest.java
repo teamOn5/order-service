@@ -71,7 +71,10 @@ class CouponEventServiceImplTest {
   @Test
   void 주문_ID가_없으면_형식_오류로_거절한다() {
     given(processedEventRepository.markProcessed(any(), anyString())).willReturn(true);
-    String message = EventJson.toJson(EventEnvelope.of(reservationCanceled(null)));
+    // 1.8.1+ 이벤트는 aggregateUuid로 orderUuid를 쓰므로 정상 메시지에서 orderUuid만 null로 바꾼다.
+    UUID orderUuid = UUID.randomUUID();
+    String message = EventJson.toJson(EventEnvelope.of(reservationCanceled(orderUuid)))
+        .replace("\"orderUuid\":\"" + orderUuid + "\"", "\"orderUuid\":null");
 
     assertThatThrownBy(() -> couponEventService.handle(message))
         .isInstanceOf(BusinessException.class)
@@ -81,7 +84,7 @@ class CouponEventServiceImplTest {
   }
 
   private static CouponReservationCanceledEvent reservationCanceled(UUID orderUuid) {
-    return new CouponReservationCanceledEvent(orderUuid, UUID.randomUUID(), UUID.randomUUID(),
+    return new CouponReservationCanceledEvent(orderUuid, UUID.randomUUID(),
         "PAID_AFTER_RESERVATION_RELEASED", Instant.now());
   }
 }

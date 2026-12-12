@@ -1,6 +1,7 @@
 package com.teamon5.livepick.order.infrastructure.client.product;
 
 import org.springframework.cloud.openfeign.FeignClient;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 
@@ -9,8 +10,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 public interface StockFeignClient {
 
   @PostMapping("/internal/stocks/reserve")
-  void reserve(@RequestBody StockReserveRequest request);
+  ResponseEntity<Void> reserve(@RequestBody StockReserveRequest request);
 
   @PostMapping("/internal/stocks/release")
-  void release(@RequestBody StockReleaseRequest request);
+  ResponseEntity<Void> release(@RequestBody StockReleaseRequest request);
 }

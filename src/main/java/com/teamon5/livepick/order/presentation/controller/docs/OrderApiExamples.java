@@ -122,6 +122,24 @@ final class OrderApiExamples {
       }
       """;
 
+  static final String RETURN_SELLER_FAULT = """
+      {
+        "orderShopId": "33333333-3333-4333-8333-333333333333",
+        "reasonCode": "DEFECT_SELLER",
+        "reasonDetail": "포장을 열어 보니 상품이 깨져 있어요.",
+        "pickupMethod": "COURIER_PICKUP",
+        "driverMessage": "문 앞에 두었어요."
+      }
+      """;
+
+  static final String RETURN_CHANGE_OF_MIND = """
+      {
+        "orderShopId": "33333333-3333-4333-8333-333333333333",
+        "reasonCode": "CHANGE_OF_MIND",
+        "pickupMethod": "SELF_SEND"
+      }
+      """;
+
   static final String CANCEL_WITH_REASON = """
       { "reasonDetail": "단순 변심" }
       """;

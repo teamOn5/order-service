@@ -10,6 +10,7 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 // shop-service 없이 로컬에서 주문 흐름을 확인하기 위한 고정 응답이다.
+// 쿠폰 연동 테스트용 임시 변경: 요청한 쇼핑몰이 고정 쇼핑몰이 아니면 그 ID의 영업 중인 쇼핑몰로 본다.
 @Component
 @Profile("local")
 public class LocalShopClient implements ShopClient {
@@ -25,6 +26,8 @@ public class LocalShopClient implements ShopClient {
 
   @Override
   public Optional<ShopInfo> findShop(UUID shopUuid) {
-    return Optional.ofNullable(SHOPS.get(shopUuid));
+    // return Optional.ofNullable(SHOPS.get(shopUuid));
+    return Optional.of(SHOPS.getOrDefault(shopUuid, new ShopInfo(shopUuid, "테스트 쇼핑몰", null,
+        true, new DeliveryFeePolicy(3_000L, 50_000L))));
   }
 }

@@ -4,6 +4,7 @@ import com.msa.common.core.page.PageResult;
 import com.msa.common.web.response.ApiResponse;
 import com.teamon5.livepick.order.presentation.dto.OrderCancelRequest;
 import com.teamon5.livepick.order.presentation.dto.OrderCancelResponse;
+import com.teamon5.livepick.order.presentation.dto.OrderConfirmResponse;
 import com.teamon5.livepick.order.presentation.dto.OrderCreateRequest;
 import com.teamon5.livepick.order.presentation.dto.OrderCreateResponse;
 import com.teamon5.livepick.order.presentation.dto.OrderDetailResponse;
@@ -137,4 +138,26 @@ public interface OrderControllerDocs {
               @ExampleObject(name = "사유 입력", value = OrderApiExamples.CANCEL_WITH_REASON),
               @ExampleObject(name = "사유 없이", value = OrderApiExamples.CANCEL_EMPTY)}))
       OrderCancelRequest request);
+
+  @Operation(summary = "구매 확정",
+      description = "본인 주문 전체의 구매를 확정한다. 결제 완료(PAID) 주문 중 모든 쇼핑몰의 배송이 완료된 주문만"
+          + " 확정할 수 있고, 주문은 COMPLETED가 된다. 이미 확정된 주문은 같은 결과를 200으로 돌려준다.")
+  @ApiResponses({
+      @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200",
+          description = "구매 확정 완료"),
+      @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401",
+          description = "로그인 필요(COMMON4010)"),
+      @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404",
+          description = "주문이 없거나 본인 주문이 아님(ORDER4040)"),
+      @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409",
+          description = "배송이 모두 완료되지 않음(ORDER40910),"
+              + " 결제 완료 상태가 아님(ORDER4090)")
+  })
+  ResponseEntity<ApiResponse<OrderConfirmResponse>> confirmPurchase(
+      @Parameter(description = OrderApiExamples.ACCOUNT_ID_DESCRIPTION, examples = {
+          @ExampleObject(name = "로컬 테스트 구매자", value = OrderApiExamples.ACCOUNT_ID),
+          @ExampleObject(name = "다른 계정 (남의 주문 404 확인용)",
+              value = OrderApiExamples.OTHER_ACCOUNT_ID)})
+      UUID accountId,
+      @Parameter(description = "주문 ID (주문 생성·목록 응답의 orderId)") UUID orderId);
 }

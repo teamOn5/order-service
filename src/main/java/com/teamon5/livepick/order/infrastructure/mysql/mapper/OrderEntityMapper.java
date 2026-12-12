@@ -32,7 +32,8 @@ public final class OrderEntityMapper {
         order.getFinalPaymentAmount(), order.getTotalRefundedAmount(), order.getOrdererName(),
         receiver.name(), receiver.phone(), receiver.zipCode(), receiver.address(),
         receiver.addressDetail(), receiver.addressAlias(), receiver.sourceAddressUuid(),
-        order.getOrderedAt(), order.getPaidAt(), order.getCanceledAt(), order.getVersion());
+        order.getOrderedAt(), order.getPaidAt(), order.getCanceledAt(), order.getCompletedAt(),
+        order.getVersion());
   }
 
   public static OrderShopEntity toEntity(OrderShop shop, Long orderId, LocalDateTime orderedAt) {
@@ -68,7 +69,8 @@ public final class OrderEntityMapper {
         shops.stream()
             .map(shop -> toDomain(shop, itemsByShop.getOrDefault(shop.getId(), List.of())))
             .toList(),
-        entity.getOrderedAt(), entity.getPaidAt(), entity.getCanceledAt(), entity.getVersion());
+        entity.getOrderedAt(), entity.getPaidAt(), entity.getCanceledAt(),
+        entity.getCompletedAt(), entity.getVersion());
   }
 
   public static SellerOrder toSellerOrder(OrderEntity order, OrderShopEntity shop,

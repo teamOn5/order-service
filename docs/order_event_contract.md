@@ -28,7 +28,7 @@
 |---|---|---|---|
 | `order.events` | order 모듈 | `ORDER` | `orderUuid` |
 | `payment.events` | payment 모듈 | `PAYMENT` | `paymentUuid` (주문 1건 = 결제 1건이므로 주문 단위 순서도 보장) |
-| `coupon.events` | coupon-service | `COUPON` | `userCouponUuid` (예약 취소 이벤트) |
+| `coupon.events` | coupon-service | `COUPON` | `orderUuid` (예약 취소 이벤트, common-event 1.8.1+) |
 | (미정) | auth-service | `USER` | `accountUuid` |
 
 > 노션 설계서의 `order.created`, `order.paid` 같은 **이벤트별 토픽은 폐기**한다. 이 문서와 `AGENTS.md`에서 `order.created`처럼 쓴 표기는 "`order.events` 토픽의 `OrderCreated` 이벤트"를 뜻한다.
@@ -42,12 +42,13 @@
 | `OrderCancelRequested` | order.events | 사용자·판매자·시스템 취소 요청 | payment |
 | `OrderCanceled` | order.events | `PaymentFailed` / `PaymentCanceled` 수신 후 취소 확정 | product, coupon, notification, live, shortform |
 | `OrderDeliveryUpdated` | order.events | 운송장 등록, 배송 상태 변경 | notification |
+| `OrderCompleted` | order.events | 구매자 구매 확정, 배송 완료 7일 후 자동 확정 | user(마이페이지), notification, 정산 (예정) |
 | `PaymentApproved` | payment.events | PG 승인 성공 | order |
 | `PaymentFailed` | payment.events | PG 결제 실패 확정 | order |
 | `PaymentCanceled` | payment.events | READY 취소, 15분 만료, 환불 성공 | order |
 | `PaymentCancelFailed` | payment.events | 환불 실패 | order |
 | `CouponReservationCanceled` | coupon.events | 결제 완료 시 쿠폰 예약이 이미 해제돼 있음 | order |
-| (탈퇴 이벤트, 미정) | (미정) | 회원 탈퇴 | order |
+| `AccountWithdrawn` | auth.events | 회원 탈퇴 (common-event 1.10.0+) | order, user |
 
 ---
 
@@ -244,6 +245,21 @@
 | `orderItemUuids` | List\<String\> | ✅ | |
 | `updatedAt` | Instant | ✅ | |
 
+### 2-6. `OrderCompleted`
+
+- **발행 시점**: 구매자 구매 확정(`POST /api/v1/orders/{orderId}/confirm`), 마지막 배송 완료 7일 후 자동 확정. 주문 전체 단위이며 주문당 한 번만 발행한다
+- **구독**: user(마이페이지 집계), notification, 정산 (예정)
+- payload 클래스: common-event `OrderCompletedEvent` (1.9.0+)
+
+| 필드 | 타입 | 필수 | 설명 |
+|---|---|---|---|
+| `orderUuid` | String | ✅ | |
+| `orderNumber` | String | ✅ | |
+| `accountUuid` | String | ✅ | |
+| `completedBy` | String | ✅ | `BUYER` \| `SYSTEM` |
+| `items` | List\<OrderItemLine\> | ✅ | 확정된 주문 상품 전체 |
+| `completedAt` | Instant | ✅ | |
+
 ---
 
 ## 3. order 모듈이 수신을 기대하는 이벤트
@@ -261,6 +277,7 @@
 
 - `PROCESSING` / PG `UNKNOWN` 상태에서는 payment가 어떤 이벤트도 보내지 않는다. order는 `CREATED`를 유지한다.
 - order는 `cancelRequestUuid`가 현재 대기 중인 취소 요청과 다르면 무시한다. (오래된 결과가 늦게 도착한 경우)
+- 반품 승인(`SELLER_APPROVED_RETURN`) 취소: `PaymentCanceled`면 주문 `CANCELED`, 쇼핑몰 묶음 배송 `RETURNED`, 상품 `REFUNDED`, 반품 신청 `COMPLETED`. `PaymentCancelFailed`면 주문 `PAID`로 돌아가고 묶음·상품은 `RETURN_REQUESTED`, 반품 신청은 `REQUESTED`로 돌아가 판매자가 다시 승인할 수 있다.
 
 ### 3-2. `coupon.events`
 
@@ -268,17 +285,22 @@ coupon-service는 예약 후 1시간 동안 확정·해제 이벤트가 없으�
 
 | eventType | 필수 필드 | order 처리 |
 |---|---|---|
-| `CouponReservationCanceled` (common-event 1.8.0) | `orderUuid`, `userCouponUuid`, `shopUuid`, `reason`(`PAID_AFTER_RESERVATION_RELEASED`), `canceledAt` | `CANCEL_REQUESTED` + `OrderCancelRequested(FULL, requestedBy=SYSTEM, reason=COUPON_RESERVATION_RELEASED)` |
+| `CouponReservationCanceled` (common-event 1.8.1+) | `orderUuid`, `shopUuid`, `reason`(`PAID_AFTER_RESERVATION_RELEASED`), `canceledAt` | `CANCEL_REQUESTED` + `OrderCancelRequested(FULL, requestedBy=SYSTEM, reason=COUPON_RESERVATION_RELEASED)` |
 
 - 쿠폰이 여러 장이면 장마다 이벤트가 온다. 첫 이벤트만 취소를 요청하고, 이미 취소 요청 중이거나 취소된 주문이면 건너뛴다.
 - 배송이 시작됐거나 이미 끝난 주문은 취소하지 않고 에러 로그만 남긴다. 환불은 운영자가 처리한다.
 - 그 밖의 `coupon.events` eventType은 처리하지 않고 건너뛴다.
 
-### 3-3. 회원 탈퇴 (auth-service, **미확정**)
+### 3-3. 회원 탈퇴 (auth-service)
 
-- 현재 auth-service는 outbox를 로그로만 내보내고(`LoggingAuthEventRelay`) 탈퇴 이벤트가 없다.
-- order가 필요로 하는 최소 필드: `accountUuid`, `withdrawnAt`
-- order 처리: `CREATED` 주문 → `OrderCancelRequested(requestedBy=SYSTEM, reason=USER_WITHDRAWN)`, 과거 주문 개인정보 마스킹(`personal_info_masked_at`)
+| eventType | 토픽 / key | payload | order 처리 |
+|---|---|---|---|
+| `AccountWithdrawn` (common-event 1.10.0+) | `auth.events` / `accountUuid` | `accountUuid`(String), `withdrawnAt` | 탈퇴 회원의 `CREATED` 주문마다 `CANCEL_REQUESTED` + `OrderCancelRequested(FULL, requestedBy=SYSTEM, reason=USER_WITHDRAWN)` |
+
+- eventId로 한 번만 처리한다. auth는 Outbox eventId를 그대로 봉투 eventId로 보내므로 재전송도 같은 이벤트로 걸러진다.
+- 결제된(`PAID` 이후) 주문은 그대로 둔다. 배송·자동 구매 확정이 그대로 진행된다.
+- 목록 조회 뒤 결제가 먼저 반영된 주문은 건너뛰고, 결제 반영과 겹쳐 낙관적 락이 충돌하면 Consumer 재시도 때 다시 판단한다.
+- 개인정보 마스킹(`personal_info_masked_at`)은 AGENTS.md 4-1 보존 기간 결정 후 진행한다.
 
 ---
 
@@ -325,7 +347,7 @@ OrderCreated → OrderCancelRequested → PaymentApproved(먼저 승인됨) → 
 | **payment 모듈 (결제 백로그)** | 3-1 필드 충족, `cancelRequestUuid` 반환, `PaymentCancelFailed` 신설, 결제 중 취소가 겹칠 때의 처리, `payment` payload record 작성 |
 | **product 담당** | `OrderPaid`(재고 confirm, 장바구니 정리)와 `OrderCanceled`(`wasPaid`로 release/restore 구분) 구독. 재고 예약 키 = `orderUuid` |
 | **coupon 담당** | `OrderPaid`(사용 확정)와 `OrderCanceled`(해제/복원) 구독. 쿠폰 키 = `issuedCouponUuid` |
-| **notification 담당** | `OrderCreated`, `OrderPaid`, `OrderCanceled`, `OrderDeliveryUpdated` 구독 |
+| **notification 담당** | `OrderCreated`, `OrderPaid`, `OrderCanceled`, `OrderDeliveryUpdated`, `OrderCompleted` 구독 |
 | **live / shortform 담당** | 판매 집계가 필요하면 `OrderPaid` / `OrderCanceled`의 `purchaseChannel`, `sourceContentUuid` 사용 |
-| **auth 담당** | Kafka relay 구현과 탈퇴 이벤트(최소 `accountUuid`, `withdrawnAt`) 발행 |
+| **auth 담당** | Kafka relay 구현과 탈퇴 이벤트(최소 `accountUuid`, `withdrawnAt`) 발행. **완료**: auth #30·#33, `auth.events` / `AccountWithdrawn` |
 | **노션 설계서** | 이벤트별 토픽(`order.created` 등) → `order.events` 단일 토픽으로 변경 반영 필요 |

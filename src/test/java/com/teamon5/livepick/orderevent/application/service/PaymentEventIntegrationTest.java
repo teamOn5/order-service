@@ -23,6 +23,7 @@ import com.teamon5.livepick.order.domain.enums.CancelReason;
 import com.teamon5.livepick.order.domain.model.Order;
 import com.teamon5.livepick.order.domain.repository.OrderRepository;
 import com.teamon5.livepick.order.infrastructure.repository.OrderRepositoryImpl;
+import com.teamon5.livepick.order.infrastructure.repository.OrderReturnRepositoryImpl;
 import com.teamon5.livepick.ordercoupon.application.service.OrderCouponCommandServiceImpl;
 import com.teamon5.livepick.ordercoupon.application.service.OrderCouponQueryServiceImpl;
 import com.teamon5.livepick.ordercoupon.infrastructure.repository.OrderCouponRepositoryImpl;
@@ -41,7 +42,8 @@ import org.springframework.transaction.PlatformTransactionManager;
 
 // 처리 기록, 주문 상태, 결과 이벤트가 한 트랜잭션으로 묶이는지 실제 MySQL로 확인한다.
 @Import({PaymentEventServiceImpl.class, ProcessedEventRepositoryImpl.class,
-    OrderPaymentServiceImpl.class, OrderCommandServiceImpl.class, OrderRepositoryImpl.class,
+    OrderPaymentServiceImpl.class, OrderReturnRepositoryImpl.class, OrderCommandServiceImpl.class,
+    OrderRepositoryImpl.class,
     OrderCouponCommandServiceImpl.class, OrderCouponQueryServiceImpl.class,
     OrderCouponRepositoryImpl.class, OrderEventPublishServiceImpl.class,
     OutboxEventRepositoryImpl.class})

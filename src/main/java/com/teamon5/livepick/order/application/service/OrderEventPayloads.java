@@ -3,6 +3,7 @@ package com.teamon5.livepick.order.application.service;
 import com.msa.common.event.order.AppliedCoupon;
 import com.msa.common.event.order.OrderCancelRequestedEvent;
 import com.msa.common.event.order.OrderCanceledEvent;
+import com.msa.common.event.order.OrderCompletedEvent;
 import com.msa.common.event.order.OrderCreatedEvent;
 import com.msa.common.event.order.OrderDeliveryUpdatedEvent;
 import com.msa.common.event.order.OrderItemLine;
@@ -103,6 +104,17 @@ final class OrderEventPayloads {
         requestedAt);
   }
 
+  static OrderCancelRequestedEvent returnApprovedCancelRequested(Order order,
+      LocalDateTime requestedAt) {
+    return fullCancelRequested(order, SELLER, CancelReason.SELLER_APPROVED_RETURN, null,
+        requestedAt);
+  }
+
+  static OrderCancelRequestedEvent withdrawnCancelRequested(Order order,
+      LocalDateTime requestedAt) {
+    return fullCancelRequested(order, SYSTEM, CancelReason.USER_WITHDRAWN, null, requestedAt);
+  }
+
   private static OrderCancelRequestedEvent fullCancelRequested(Order order, String requestedBy,
       CancelReason reason, String reasonDetail, LocalDateTime requestedAt) {
     List<String> orderItemUuids = order.getShops().stream()
@@ -123,6 +135,12 @@ final class OrderEventPayloads {
         shop.getShipment().courierCompany(), shop.getShipment().trackingNumber(),
         shop.getItems().stream().map(item -> item.getOrderItemUuid().toString()).toList(),
         instant(updatedAt));
+  }
+
+  static OrderCompletedEvent completed(Order order, String completedBy) {
+    return new OrderCompletedEvent(order.getOrderUuid().toString(), order.getOrderNumber(),
+        order.getAccountUuid().toString(), completedBy, itemLines(order),
+        instant(order.getCompletedAt()));
   }
 
   // PG 결제창에 보이는 이름이다. 예: "울 니트 외 2건"

@@ -18,6 +18,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.http.ResponseEntity;
 
 class ShopClientAdapterTest {
 
@@ -29,7 +30,7 @@ class ShopClientAdapterTest {
   @Test
   void 영업_중인_쇼핑몰만_주문할_수_있고_로고와_배송비는_비워_둔다() {
     when(feignClient.getShop(SHOP.toString()))
-        .thenReturn(new ShopInternalResponse(SHOP.toString(), "니트공방", "ACTIVE"));
+        .thenReturn(ResponseEntity.ok(new ShopInternalResponse(SHOP.toString(), "니트공방", "ACTIVE")));
 
     assertThat(adapter.findShop(SHOP)).contains(
         new ShopInfo(SHOP, "니트공방", null, true, DeliveryFeePolicy.NONE));
@@ -39,7 +40,7 @@ class ShopClientAdapterTest {
   @ValueSource(strings = {"PENDING", "INACTIVE", "SUSPENDED"})
   void 영업_중이_아닌_쇼핑몰은_주문할_수_없다(String status) {
     when(feignClient.getShop(SHOP.toString()))
-        .thenReturn(new ShopInternalResponse(SHOP.toString(), "니트공방", status));
+        .thenReturn(ResponseEntity.ok(new ShopInternalResponse(SHOP.toString(), "니트공방", status)));
 
     assertThat(adapter.findShop(SHOP))
         .hasValueSatisfying(shop -> assertThat(shop.orderable()).isFalse());

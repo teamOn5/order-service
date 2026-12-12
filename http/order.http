@@ -1,6 +1,8 @@
 @host = http://localhost:8080
 @accountId = 11111111-1111-4111-8111-111111111111
 @orderId = 00000000-0000-4000-8000-000000000001
+@orderShopId = 00000000-0000-4000-8000-000000000002
+@returnId = 00000000-0000-4000-8000-000000000003
 # local 프로필 고정 데이터 (LocalShopClient, LocalProductClient, LocalCouponClient)
 @shopId = 22222222-2222-4222-8222-222222222222
 @closedShopId = 33333333-3333-4333-8333-333333333333
@@ -109,7 +111,7 @@ X-Account-Id: {{accountId}}
 ### [목록] 401 - 로그인 헤더 없음 (COMMON4010)
 GET {{host}}/api/v1/orders
 
-### [상세] 내 주문 상세
+### [상세] 내 주문 상세 (판매자가 발송하면 shops[].courierCompany·trackingNumber·shippedAt, 배송 완료하면 deliveredAt이 채워진다)
 GET {{host}}/api/v1/orders/{{orderId}}
 X-Account-Id: {{accountId}}
 
@@ -144,3 +146,70 @@ X-Account-Id: 99999999-9999-4999-8999-999999999999
 
 ### [취소 요청] 401 - 로그인 헤더 없음 (COMMON4010)
 POST {{host}}/api/v1/orders/{{orderId}}/cancel
+
+### [구매 확정] 배송이 모두 끝난 주문 (200, 다시 보내도 같은 결과)
+POST {{host}}/api/v1/orders/{{orderId}}/confirm
+X-Account-Id: {{accountId}}
+
+### [구매 확정] 409 - 배송이 끝나지 않은 쇼핑몰이 있음 (ORDER40910)
+POST {{host}}/api/v1/orders/{{orderId}}/confirm
+X-Account-Id: {{accountId}}
+
+### [구매 확정] 404 - 남의 주문이거나 없는 주문 (ORDER4040)
+POST {{host}}/api/v1/orders/{{orderId}}/confirm
+X-Account-Id: 99999999-9999-4999-8999-999999999999
+
+### [구매 확정] 401 - 로그인 헤더 없음 (COMMON4010)
+POST {{host}}/api/v1/orders/{{orderId}}/confirm
+
+### [반품 신청] 배송 완료된 주문, 판매자 귀책 (201) - 응답의 returnId를 아래 조회에 쓴다
+POST {{host}}/api/v1/orders/{{orderId}}/returns
+X-Account-Id: {{accountId}}
+Content-Type: application/json
+
+{
+  "orderShopId": "{{orderShopId}}",
+  "reasonCode": "DEFECT_SELLER",
+  "reasonDetail": "포장을 열어 보니 상품이 깨져 있어요.",
+  "pickupMethod": "COURIER_PICKUP",
+  "driverMessage": "문 앞에 두었어요."
+}
+
+### [반품 신청] 409 - 이미 반품 신청 중이거나 배송 완료 전·구매 확정 후 (ORDER40911)
+POST {{host}}/api/v1/orders/{{orderId}}/returns
+X-Account-Id: {{accountId}}
+Content-Type: application/json
+
+{
+  "orderShopId": "{{orderShopId}}",
+  "reasonCode": "CHANGE_OF_MIND",
+  "pickupMethod": "SELF_SEND"
+}
+
+### [반품 신청] 400 - 사유·회수 방법 없음
+POST {{host}}/api/v1/orders/{{orderId}}/returns
+X-Account-Id: {{accountId}}
+Content-Type: application/json
+
+{
+  "orderShopId": "{{orderShopId}}"
+}
+
+### [반품 신청] 404 - 남의 주문이거나 없는 주문 (ORDER4040)
+POST {{host}}/api/v1/orders/{{orderId}}/returns
+X-Account-Id: 99999999-9999-4999-8999-999999999999
+Content-Type: application/json
+
+{
+  "orderShopId": "{{orderShopId}}",
+  "reasonCode": "DAMAGED",
+  "pickupMethod": "SELF_SEND"
+}
+
+### [반품 조회] 신청 내용과 처리 상태 (200)
+GET {{host}}/api/v1/orders/{{orderId}}/returns/{{returnId}}
+X-Account-Id: {{accountId}}
+
+### [반품 조회] 404 - 남의 반품이거나 없는 반품 (ORDER4041)
+GET {{host}}/api/v1/orders/{{orderId}}/returns/{{returnId}}
+X-Account-Id: 99999999-9999-4999-8999-999999999999
