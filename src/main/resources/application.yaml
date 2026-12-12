@@ -87,6 +87,12 @@ order:
       enabled: ${ORDER_OUTBOX_RELAY_ENABLED:true}
       fixed-delay: 1s
       batch-size: 100
+  # 마지막 배송 완료 후 after가 지나도록 구매 확정하지 않은 주문을 시스템이 확정한다.
+  auto-complete:
+    enabled: ${ORDER_AUTO_COMPLETE_ENABLED:true}
+    fixed-delay: 1h
+    after: 7d
+    batch-size: 100
 
 payment:
   outbox:

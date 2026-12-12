@@ -16,9 +16,11 @@ import com.teamon5.livepick.orderevent.application.service.OrderEventPublishServ
 import com.teamon5.livepick.orderevent.infrastructure.repository.OutboxEventRepositoryImpl;
 import com.teamon5.livepick.support.ConcurrentRunner;
 import com.teamon5.livepick.support.MySqlIntegrationTest;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
+import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Import;
@@ -59,6 +61,22 @@ class OrderCompleteConcurrencyTest extends MySqlIntegrationTest {
     for (int i = 0; i < REQUEST_COUNT; i++) {
       requests.add(() -> completeService.confirm(order.getAccountUuid(), order.getOrderUuid()));
     }
+
+    List<Throwable> results = ConcurrentRunner.run(requests);
+
+    assertThat(results).containsOnlyNulls();
+    assertThat(orderRow(jdbcTemplate, order)).containsEntry("status", "COMPLETED");
+    assertThat(countEvents(jdbcTemplate, order, OrderCompletedEvent.EVENT_TYPE)).isOne();
+  }
+
+  // 구매자 확정과 자동 확정이 겹쳐도 주문은 한 번만 확정되고 이벤트도 한 건이다.
+  @RepeatedTest(5)
+  void 구매자_확정과_자동_확정이_동시에_와도_한_번만_확정된다() throws Exception {
+    Order order = deliveredOrder();
+    LocalDateTime deliveredBefore = LocalDateTime.now().plusMinutes(1);
+    List<Callable<Object>> requests = List.of(
+        () -> completeService.confirm(order.getAccountUuid(), order.getOrderUuid()),
+        () -> completeService.autoComplete(deliveredBefore, 100));
 
     List<Throwable> results = ConcurrentRunner.run(requests);
 
