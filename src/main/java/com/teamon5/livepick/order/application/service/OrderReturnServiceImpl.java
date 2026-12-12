@@ -1,0 +1,71 @@
+package com.teamon5.livepick.order.application.service;
+
+import com.msa.common.core.error.BusinessException;
+import com.msa.common.core.error.CommonErrorCode;
+import com.teamon5.livepick.order.application.dto.OrderReturnCommand;
+import com.teamon5.livepick.order.domain.exception.OrderErrorCode;
+import com.teamon5.livepick.order.domain.model.Order;
+import com.teamon5.livepick.order.domain.model.OrderReturn;
+import com.teamon5.livepick.order.domain.model.OrderShop;
+import com.teamon5.livepick.order.domain.repository.OrderRepository;
+import com.teamon5.livepick.order.domain.repository.OrderReturnRepository;
+import java.time.LocalDateTime;
+import java.util.UUID;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
+
+// 주문 상태와 반품 신청을 한 트랜잭션에 저장한다. 같은 주문을 동시에 바꾸면 낙관적 락으로 한쪽이 실패하므로 한 번 재시도한다.
+@Service
+public class OrderReturnServiceImpl implements OrderReturnService {
+
+  private final OrderRepository orderRepository;
+  private final OrderReturnRepository orderReturnRepository;
+  private final TransactionTemplate transactionTemplate;
+
+  public OrderReturnServiceImpl(OrderRepository orderRepository,
+      OrderReturnRepository orderReturnRepository,
+      PlatformTransactionManager transactionManager) {
+    this.orderRepository = orderRepository;
+    this.orderReturnRepository = orderReturnRepository;
+    this.transactionTemplate = new TransactionTemplate(transactionManager);
+  }
+
+  @Override
+  public OrderReturn requestReturn(UUID accountUuid, UUID orderUuid,
+      OrderReturnCommand command) {
+    requireAccount(accountUuid);
+    return OptimisticLockRetry.retryOnce(() -> transactionTemplate.execute(status -> {
+      Order order = findOwnedOrder(accountUuid, orderUuid);
+      OrderShop shop = order.requestReturn(command.orderShopUuid());
+      orderRepository.save(order);
+      return orderReturnRepository.save(OrderReturn.create(order, shop, command.reason(),
+          command.reasonDetail(), command.pickupMethod(), command.driverMessage(),
+          LocalDateTime.now()));
+    }));
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public OrderReturn getReturn(UUID accountUuid, UUID orderUuid, UUID returnUuid) {
+    requireAccount(accountUuid);
+    return orderReturnRepository.findByReturnUuid(returnUuid)
+        .filter(found -> found.getAccountUuid().equals(accountUuid)
+            && found.getOrderUuid().equals(orderUuid))
+        .orElseThrow(() -> new BusinessException(OrderErrorCode.RETURN_NOT_FOUND));
+  }
+
+  // 다른 사람 주문의 존재 여부를 드러내지 않도록 소유자가 아니어도 404로 응답한다.
+  private Order findOwnedOrder(UUID accountUuid, UUID orderUuid) {
+    return orderRepository.findByOrderUuid(orderUuid)
+        .filter(order -> order.getAccountUuid().equals(accountUuid))
+        .orElseThrow(() -> new BusinessException(OrderErrorCode.ORDER_NOT_FOUND));
+  }
+
+  private static void requireAccount(UUID accountUuid) {
+    if (accountUuid == null) {
+      throw new BusinessException(CommonErrorCode.UNAUTHORIZED);
+    }
+  }
+}
