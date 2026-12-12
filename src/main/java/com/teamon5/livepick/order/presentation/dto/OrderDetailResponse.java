@@ -27,6 +27,7 @@ public record OrderDetailResponse(
     LocalDateTime orderedAt,
     LocalDateTime paidAt,
     LocalDateTime canceledAt,
+    LocalDateTime completedAt,
     List<OrderShopResponse> shops,
     List<CouponResponse> coupons) {
 
@@ -38,7 +39,8 @@ public record OrderDetailResponse(
         order.getTotalDeliveryFee(), order.getFinalPaymentAmount(),
         order.getTotalRefundedAmount(), order.getOrdererName(),
         ReceiverResponse.from(order.getReceiver()), order.getOrderedAt(), order.getPaidAt(),
-        order.getCanceledAt(), order.getShops().stream().map(OrderShopResponse::from).toList(),
+        order.getCanceledAt(), order.getCompletedAt(),
+        order.getShops().stream().map(OrderShopResponse::from).toList(),
         detail.coupons().stream().map(CouponResponse::from).toList());
   }
 

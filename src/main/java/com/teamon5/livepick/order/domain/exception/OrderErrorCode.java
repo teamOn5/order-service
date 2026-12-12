@@ -46,7 +46,8 @@ public enum OrderErrorCode implements ErrorCode {
       "여러 쇼핑몰 상품이 함께 있는 주문은 판매자가 취소할 수 없습니다."),
   INVALID_DELIVERY_STATUS_TRANSITION("ORDER4098", HttpStatus.CONFLICT,
       "현재 배송 상태에서 변경할 수 없습니다."),
-  DELIVERY_ALREADY_UPDATED("ORDER4099", HttpStatus.CONFLICT, "이미 같은 배송 정보로 반영되어 있습니다.");
+  DELIVERY_ALREADY_UPDATED("ORDER4099", HttpStatus.CONFLICT, "이미 같은 배송 정보로 반영되어 있습니다."),
+  DELIVERY_NOT_COMPLETED("ORDER40910", HttpStatus.CONFLICT, "배송이 모두 완료된 주문만 구매 확정할 수 있습니다.");
 
   private final String code;
   private final HttpStatus httpStatus;

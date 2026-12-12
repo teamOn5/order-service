@@ -13,6 +13,7 @@ import com.teamon5.livepick.order.domain.model.OrderItem;
 import com.teamon5.livepick.order.domain.model.OrderShop;
 import com.teamon5.livepick.ordercoupon.application.dto.CouponDiscount;
 import com.teamon5.livepick.ordercoupon.application.dto.OrderCouponInfo;
+import com.teamon5.livepick.orderevent.application.dto.OrderCompletedEvent;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -117,6 +118,12 @@ final class OrderEventPayloads {
         shop.getShipment().courierCompany(), shop.getShipment().trackingNumber(),
         shop.getItems().stream().map(item -> item.getOrderItemUuid().toString()).toList(),
         instant(updatedAt));
+  }
+
+  static OrderCompletedEvent completed(Order order, String completedBy) {
+    return new OrderCompletedEvent(order.getOrderUuid().toString(), order.getOrderNumber(),
+        order.getAccountUuid().toString(), completedBy, itemLines(order),
+        instant(order.getCompletedAt()));
   }
 
   // PG 결제창에 보이는 이름이다. 예: "울 니트 외 2건"

@@ -110,6 +110,9 @@ public class OrderEntity {
   @Column(name = "canceled_at")
   private LocalDateTime canceledAt;
 
+  @Column(name = "completed_at")
+  private LocalDateTime completedAt;
+
   @Version
   @Column(name = "version", nullable = false)
   private Long version;
@@ -121,7 +124,8 @@ public class OrderEntity {
       long totalDeliveryFee, long finalPaymentAmount, long totalRefundedAmount, String ordererName,
       String receiverName, String receiverPhone, String zipCode, String address,
       String addressDetail, String addressAlias, UUID sourceAddressUuid,
-      LocalDateTime orderedAt, LocalDateTime paidAt, LocalDateTime canceledAt, Long version) {
+      LocalDateTime orderedAt, LocalDateTime paidAt, LocalDateTime canceledAt,
+      LocalDateTime completedAt, Long version) {
     this.id = id;
     this.orderUuid = orderUuid;
     this.orderNumber = orderNumber;
@@ -149,6 +153,7 @@ public class OrderEntity {
     this.orderedAt = orderedAt;
     this.paidAt = paidAt;
     this.canceledAt = canceledAt;
+    this.completedAt = completedAt;
     this.version = version;
   }
 }

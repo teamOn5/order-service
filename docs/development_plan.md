@@ -51,7 +51,8 @@
 | O-26 | 7. 연동·운영 | feat : 재고·쿠폰 예약 Feign 클라이언트 연동 | O-11·12 | PR-2, CP-1·2, coupon-service#65 | 완료 | #168 |
 | O-27 | 7. 연동·운영 | feat : 쿠폰 예약 해제 후 결제 완료 시 주문 시스템 취소 | O-17·26 | common-event 1.8.0 | 진행 | #172 |
 | O-28 | 7. 연동·운영 | feat : 쇼핑몰·판매자 권한·배송지 실제 Feign 연동 | O-10·19 | SH-1·5, US-1 | 완료 | #188 |
-| O-29 | 6. 배송 | feat : 구매자 주문 응답에 배송 정보 추가 | O-08·22 | - | 진행 | #190 |
+| O-29 | 6. 배송 | feat : 구매자 주문 응답에 배송 정보 추가 | O-08·22 | - | 완료 | #190 |
+| O-30 | 6. 배송 | feat : 구매 확정 API와 배송 완료 7일 후 자동 구매 확정 | O-22 | common-event 1.9.0 | 진행 | #192 |
 
 권장 착수 순서: 0단계(O-01~03) → 1단계(O-04~07) → 2단계 조회(O-08·09) → 3단계 생성(타 팀 API는 local 대체 구현으로 먼저) → 4~6단계.
 
@@ -456,3 +457,18 @@ gateway-server에 주문 API 라우팅을 추가한다. (gateway-server 저장�
 #### background
 - 판매자 응답에는 있는데 구매자 응답에는 없어 프론트 배송 조회 화면이 택배사·송장번호를 보여주지 못한다.
 - O-22에서 저장하는 `Shipment`를 그대로 쓴다. DB·이벤트 변경 없음. 택배사 연동 배송 이력은 제외.
+
+### O-30 · feat : 구매 확정 API와 배송 완료 7일 후 자동 구매 확정
+
+#### summary
+구매자가 배송이 끝난 주문의 구매를 확정하고(`POST /api/v1/orders/{orderId}/confirm`), 확정하지 않은 주문은 마지막 배송 완료 7일 뒤 시스템이 확정한다. 확정되면 `OrderCompleted`를 발행한다.
+
+#### changes
+- [1/3] `Order.complete()`: `PAID`이고 모든 쇼핑몰 묶음이 `DELIVERED`일 때만 `COMPLETED`, 아니면 409(`ORDER4090`, `ORDER40910`). DDL에만 있던 `orders.completed_at`을 엔티티·도메인에 연결, 주문 상세 응답에 `completedAt` 추가
+- [2/3] 구매자 구매 확정 API. 이미 확정된 주문은 같은 결과를 200으로 돌려주고 이벤트를 다시 남기지 않는다. 같은 트랜잭션에 Outbox `OrderCompleted`(`completedBy=BUYER`) 저장
+- [3/3] 배송 완료 7일이 지난 `PAID` 주문을 배치로 확정하는 스케줄러(`completedBy=SYSTEM`)
+
+#### background
+- 확정 단위는 주문 전체다. 쇼핑몰별 확정은 부분 확정·정산 정책이 정해진 뒤 다룬다.
+- `OrderCompletedEvent`는 common-module#42로 common-event에 추가한다. 1.9.0 배포 전에는 같은 필드·eventType의 로컬 payload로 발행하고, 배포 후 공통 클래스로 바꾼다.
+- 구독 예정: user-service 마이페이지 집계, notification, 정산. 모르는 eventType은 각 컨슈머가 무시하므로 먼저 발행해도 영향이 없다.
