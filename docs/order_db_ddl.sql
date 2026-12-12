@@ -37,7 +37,7 @@ CREATE TABLE orders (
     status                VARCHAR(30)  NOT NULL COMMENT 'CREATED | PAID | CANCEL_REQUESTED | PARTIALLY_CANCELED | CANCELED | COMPLETED',
     status_before_cancel  VARCHAR(30)  NULL     COMMENT 'CANCEL_REQUESTED 직전 상태. PaymentCancelFailed 수신 시 이 값으로 복귀',
     cancel_request_uuid   CHAR(36)     NULL     COMMENT '처리 중인 취소 요청 키 (OrderCancelRequested.cancelRequestUuid). 결과 이벤트와 대조, 완료 시 NULL',
-    cancel_reason         VARCHAR(30)  NULL     COMMENT '처리 중인 취소 요청 사유 BUYER_REQUEST | SELLER_REQUEST | COUPON_RESERVATION_RELEASED | USER_WITHDRAWN. OrderCanceled.reason으로 보냄, 완료 시 NULL',
+    cancel_reason         VARCHAR(30)  NULL     COMMENT '처리 중인 취소 요청 사유 BUYER_REQUEST | SELLER_REQUEST | COUPON_RESERVATION_RELEASED | USER_WITHDRAWN | SELLER_APPROVED_RETURN. OrderCanceled.reason으로 보냄, 완료 시 NULL',
 
     -- 금액 (불변식: final_payment_amount = total_product_amount - total_discount_amount + total_delivery_fee)
     total_regular_amount  BIGINT       NOT NULL COMMENT '정상가 합계 (구 전체금액, 화면 표시용)',
@@ -236,3 +236,31 @@ CREATE TABLE order_processed_events (
     processed_at          DATETIME(6)  NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     PRIMARY KEY (event_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='order 모듈 수신 이벤트 멱등 로그';
+
+-- 8. 반품 신청 (쇼핑몰 묶음 단위). 거절된 뒤 다시 신청하면 새 행이 생긴다.
+--    주문·배송 상태는 orders·order_shops가 가지고, 이 테이블은 신청 내용과 처리 이력을 가진다.
+CREATE TABLE order_returns (
+    id                    BIGINT       NOT NULL AUTO_INCREMENT,
+    return_uuid           CHAR(36)     NOT NULL,
+    order_uuid            CHAR(36)     NOT NULL,
+    order_shop_uuid       CHAR(36)     NOT NULL,
+    shop_uuid             CHAR(36)     NOT NULL COMMENT '판매자 반품 목록 조회용',
+    account_uuid          CHAR(36)     NOT NULL COMMENT '신청한 구매자',
+    status                VARCHAR(20)  NOT NULL COMMENT 'REQUESTED | APPROVED | REJECTED | COMPLETED',
+    reason_code           VARCHAR(30)  NOT NULL COMMENT 'CHANGE_OF_MIND | SIZE_COLOR (구매자 귀책) | DEFECT_SELLER | WRONG_DELIVERY | DAMAGED',
+    reason_detail         VARCHAR(500) NULL,
+    pickup_method         VARCHAR(20)  NOT NULL COMMENT 'COURIER_PICKUP | SELF_SEND',
+    driver_message        VARCHAR(100) NULL,
+    return_fee            BIGINT       NOT NULL DEFAULT 0 COMMENT '구매자 귀책 왕복 배송비 기록. 부분 환불 지원 전까지 환불액에서 빼지 않는다',
+    reject_reason         VARCHAR(255) NULL,
+    requested_at          DATETIME(6)  NOT NULL,
+    decided_at            DATETIME(6)  NULL     COMMENT '판매자 승인·거절 시각',
+    completed_at          DATETIME(6)  NULL     COMMENT '환불 완료 시각',
+    created_at            DATETIME(6)  NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    updated_at            DATETIME(6)  NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_order_returns_uuid (return_uuid),
+    KEY idx_order_returns_order_shop (order_shop_uuid, status),
+    KEY idx_order_returns_shop_status (shop_uuid, status, requested_at),
+    CONSTRAINT ck_order_returns_fee CHECK (return_fee >= 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='반품 신청';
