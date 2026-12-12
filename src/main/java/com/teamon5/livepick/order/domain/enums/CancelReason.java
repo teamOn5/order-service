@@ -7,5 +7,7 @@ public enum CancelReason {
   // 결제가 끝났을 때 쿠폰 예약이 이미 해제돼 있어 할인 근거가 사라진 주문이다.
   COUPON_RESERVATION_RELEASED,
   // 탈퇴한 회원의 결제 전 주문이다.
-  USER_WITHDRAWN
+  USER_WITHDRAWN,
+  // 판매자가 반품을 승인해 결제액 전부를 환불하는 주문이다.
+  SELLER_APPROVED_RETURN
 }
