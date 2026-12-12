@@ -3,11 +3,12 @@ package com.teamon5.livepick.orderevent.application.service;
 import com.msa.common.core.error.BusinessException;
 import com.msa.common.event.EventErrorCode;
 import com.msa.common.event.EventJson;
+import com.msa.common.event.payment.PaymentApprovedEvent;
+import com.msa.common.event.payment.PaymentCancelFailedEvent;
+import com.msa.common.event.payment.PaymentCanceledEvent;
+import com.msa.common.event.payment.PaymentEventType;
+import com.msa.common.event.payment.PaymentFailedEvent;
 import com.teamon5.livepick.order.application.service.OrderPaymentService;
-import com.teamon5.livepick.orderevent.application.dto.PaymentApprovedEvent;
-import com.teamon5.livepick.orderevent.application.dto.PaymentCancelFailedEvent;
-import com.teamon5.livepick.orderevent.application.dto.PaymentCanceledEvent;
-import com.teamon5.livepick.orderevent.application.dto.PaymentFailedEvent;
 import com.teamon5.livepick.orderevent.domain.repository.ProcessedEventRepository;
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -26,9 +27,12 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class PaymentEventServiceImpl implements PaymentEventService {
 
-  private static final Set<String> HANDLED_EVENT_TYPES = Set.of(PaymentApprovedEvent.EVENT_TYPE,
-      PaymentFailedEvent.EVENT_TYPE, PaymentCanceledEvent.EVENT_TYPE,
-      PaymentCancelFailedEvent.EVENT_TYPE);
+  private static final Set<String> HANDLED_EVENT_TYPES = Set.of(PaymentEventType.APPROVED,
+      PaymentEventType.FAILED, PaymentEventType.CANCELED, PaymentEventType.CANCEL_FAILED);
+  // PaymentCanceled의 reason·cancelType 값이다. (payment_event_contract.md 2-3)
+  private static final String REASON_EXPIRED = "EXPIRED";
+  private static final String REASON_CANCEL_REQUESTED = "CANCEL_REQUESTED";
+  private static final String CANCEL_TYPE_FULL = "FULL";
 
   private final ProcessedEventRepository processedEventRepository;
   private final OrderPaymentService orderPaymentService;
@@ -47,13 +51,13 @@ public class PaymentEventServiceImpl implements PaymentEventService {
       return;
     }
     switch (eventType) {
-      case PaymentApprovedEvent.EVENT_TYPE -> approve(
+      case PaymentEventType.APPROVED -> approve(
           EventJson.fromJson(message, PaymentApprovedEvent.class).payload());
-      case PaymentFailedEvent.EVENT_TYPE -> fail(
+      case PaymentEventType.FAILED -> fail(
           EventJson.fromJson(message, PaymentFailedEvent.class).payload());
-      case PaymentCanceledEvent.EVENT_TYPE -> canceled(
+      case PaymentEventType.CANCELED -> canceled(
           EventJson.fromJson(message, PaymentCanceledEvent.class).payload());
-      case PaymentCancelFailedEvent.EVENT_TYPE -> cancelFailed(
+      case PaymentEventType.CANCEL_FAILED -> cancelFailed(
           EventJson.fromJson(message, PaymentCancelFailedEvent.class).payload());
       default -> throw new IllegalStateException("처리 대상인데 분기가 없습니다: " + eventType);
     }
@@ -75,17 +79,17 @@ public class PaymentEventServiceImpl implements PaymentEventService {
   private void canceled(PaymentCanceledEvent event) {
     UUID orderUuid = uuid(event.orderUuid(), "orderUuid");
     LocalDateTime canceledAt = time(event.canceledAt(), "canceledAt");
-    if (PaymentCanceledEvent.REASON_EXPIRED.equals(event.reason())) {
+    if (REASON_EXPIRED.equals(event.reason())) {
       orderPaymentService.expire(orderUuid, canceledAt);
       return;
     }
-    if (!PaymentCanceledEvent.REASON_CANCEL_REQUESTED.equals(event.reason())) {
+    if (!REASON_CANCEL_REQUESTED.equals(event.reason())) {
       log.error("알 수 없는 결제 취소 사유라 건너뜁니다. orderUuid={}, paymentUuid={}, reason={}",
           event.orderUuid(), event.paymentUuid(), event.reason());
       return;
     }
     // 부분 취소 배분 정책이 정해지지 않아 전체 취소만 반영한다. (AGENTS.md 4-1)
-    if (!PaymentCanceledEvent.CANCEL_TYPE_FULL.equals(event.cancelType())) {
+    if (!CANCEL_TYPE_FULL.equals(event.cancelType())) {
       log.error("전체 취소가 아닌 결제 취소는 반영하지 않습니다. orderUuid={}, paymentUuid={}, cancelType={}",
           event.orderUuid(), event.paymentUuid(), event.cancelType());
       return;

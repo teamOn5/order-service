@@ -8,6 +8,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.msa.common.core.error.BusinessException;
 import com.msa.common.event.EventEnvelope;
 import com.msa.common.event.EventJson;
+import com.msa.common.event.payment.PaymentApprovedEvent;
 import com.teamon5.livepick.order.domain.exception.OrderErrorCode;
 import com.teamon5.livepick.order.domain.model.Order;
 import com.teamon5.livepick.order.domain.model.OrderShop;
@@ -17,7 +18,6 @@ import com.teamon5.livepick.order.infrastructure.repository.OrderReturnRepositor
 import com.teamon5.livepick.ordercoupon.application.service.OrderCouponCommandServiceImpl;
 import com.teamon5.livepick.ordercoupon.application.service.OrderCouponQueryServiceImpl;
 import com.teamon5.livepick.ordercoupon.infrastructure.repository.OrderCouponRepositoryImpl;
-import com.teamon5.livepick.orderevent.application.dto.PaymentApprovedEvent;
 import com.teamon5.livepick.orderevent.application.service.OrderEventPublishServiceImpl;
 import com.teamon5.livepick.orderevent.application.service.PaymentEventService;
 import com.teamon5.livepick.orderevent.application.service.PaymentEventServiceImpl;
