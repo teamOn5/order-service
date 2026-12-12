@@ -9,6 +9,7 @@ import com.teamon5.livepick.order.domain.model.OrderReturn;
 import com.teamon5.livepick.order.domain.model.OrderShop;
 import com.teamon5.livepick.order.domain.repository.OrderRepository;
 import com.teamon5.livepick.order.domain.repository.OrderReturnRepository;
+import com.teamon5.livepick.orderevent.application.service.OrderEventPublishService;
 import java.time.LocalDateTime;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -22,13 +23,16 @@ public class OrderReturnServiceImpl implements OrderReturnService {
 
   private final OrderRepository orderRepository;
   private final OrderReturnRepository orderReturnRepository;
+  private final OrderEventPublishService orderEventPublishService;
   private final TransactionTemplate transactionTemplate;
 
   public OrderReturnServiceImpl(OrderRepository orderRepository,
       OrderReturnRepository orderReturnRepository,
+      OrderEventPublishService orderEventPublishService,
       PlatformTransactionManager transactionManager) {
     this.orderRepository = orderRepository;
     this.orderReturnRepository = orderReturnRepository;
+    this.orderEventPublishService = orderEventPublishService;
     this.transactionTemplate = new TransactionTemplate(transactionManager);
   }
 
@@ -53,6 +57,38 @@ public class OrderReturnServiceImpl implements OrderReturnService {
     return orderReturnRepository.findByReturnUuid(returnUuid)
         .filter(found -> found.getAccountUuid().equals(accountUuid)
             && found.getOrderUuid().equals(orderUuid))
+        .orElseThrow(() -> new BusinessException(OrderErrorCode.RETURN_NOT_FOUND));
+  }
+
+  @Override
+  public OrderReturn approveReturn(UUID shopUuid, UUID orderShopUuid) {
+    return OptimisticLockRetry.retryOnce(() -> transactionTemplate.execute(status -> {
+      Order order = SellerOrderLookup.findPaidShopOrder(orderRepository, shopUuid, orderShopUuid);
+      OrderReturn orderReturn = findOpenReturn(orderShopUuid);
+      LocalDateTime now = LocalDateTime.now();
+      order.approveReturn(orderShopUuid, UUID.randomUUID());
+      orderReturn.approve(now);
+      Order saved = orderRepository.save(order);
+      orderEventPublishService.publish(OrderEventPayloads.returnApprovedCancelRequested(saved,
+          now));
+      return orderReturnRepository.save(orderReturn);
+    }));
+  }
+
+  @Override
+  public OrderReturn rejectReturn(UUID shopUuid, UUID orderShopUuid, String rejectReason) {
+    return OptimisticLockRetry.retryOnce(() -> transactionTemplate.execute(status -> {
+      Order order = SellerOrderLookup.findPaidShopOrder(orderRepository, shopUuid, orderShopUuid);
+      OrderReturn orderReturn = findOpenReturn(orderShopUuid);
+      orderReturn.reject(rejectReason, LocalDateTime.now());
+      order.rejectReturn(orderShopUuid);
+      orderRepository.save(order);
+      return orderReturnRepository.save(orderReturn);
+    }));
+  }
+
+  private OrderReturn findOpenReturn(UUID orderShopUuid) {
+    return orderReturnRepository.findOpenByOrderShopUuid(orderShopUuid)
         .orElseThrow(() -> new BusinessException(OrderErrorCode.RETURN_NOT_FOUND));
   }
 

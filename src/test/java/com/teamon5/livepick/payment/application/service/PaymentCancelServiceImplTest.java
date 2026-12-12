@@ -14,6 +14,8 @@ class PaymentCancelServiceImplTest {
         .isEqualTo("쿠폰 예약 해제로 주문 취소");
     assertThat(PaymentCancelServiceImpl.cancelReason("USER_WITHDRAWN"))
         .isEqualTo("회원 탈퇴로 주문 취소");
+    assertThat(PaymentCancelServiceImpl.cancelReason("SELLER_APPROVED_RETURN"))
+        .isEqualTo("반품 승인으로 환불");
     assertThat(PaymentCancelServiceImpl.cancelReason("ADMIN")).isEqualTo("주문 취소");
     assertThat(PaymentCancelServiceImpl.cancelReason(null)).isEqualTo("주문 취소");
   }

@@ -1,5 +1,6 @@
 package com.teamon5.livepick.order.application.service;
 
+import static com.teamon5.livepick.order.application.service.OrderCancelFixture.countEvents;
 import static com.teamon5.livepick.order.application.service.OrderCancelFixture.orderRow;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -112,6 +113,53 @@ class OrderReturnConcurrencyTest extends MySqlIntegrationTest {
 
     String status = (String) orderRow(jdbcTemplate, order).get("status");
     assertThat(countReturns(order)).isEqualTo("COMPLETED".equals(status) ? 0 : 1);
+  }
+
+  // 같은 반품을 승인과 거절이 동시에 처리하면 주문 version 충돌로 한쪽만 반영된다.
+  @RepeatedTest(5)
+  void 승인과_거절이_동시에_와도_한쪽만_반영된다() throws Exception {
+    Order order = deliveredOrder();
+    returnService.requestReturn(order.getAccountUuid(), order.getOrderUuid(), command(order));
+    OrderShop shop = order.getShops().get(0);
+    List<Callable<Object>> requests = List.of(
+        () -> returnService.approveReturn(shop.getShopUuid(), shop.getOrderShopUuid()),
+        () -> returnService.rejectReturn(shop.getShopUuid(), shop.getOrderShopUuid(), "사유"));
+
+    List<Throwable> results = ConcurrentRunner.run(requests);
+
+    assertThat(results.stream().filter(Objects::isNull)).hasSize(1);
+    String returnStatus = jdbcTemplate.queryForObject(
+        "SELECT status FROM order_returns WHERE order_uuid = ?", String.class,
+        order.getOrderUuid().toString());
+    String status = (String) orderRow(jdbcTemplate, order).get("status");
+    long events = countEvents(jdbcTemplate, order, "OrderCancelRequested");
+    if ("APPROVED".equals(returnStatus)) {
+      assertThat(status).isEqualTo("CANCEL_REQUESTED");
+      assertThat(shopDeliveryStatus(order)).isEqualTo("RETURN_REQUESTED");
+      assertThat(events).isOne();
+    } else {
+      assertThat(returnStatus).isEqualTo("REJECTED");
+      assertThat(status).isEqualTo("PAID");
+      assertThat(shopDeliveryStatus(order)).isEqualTo("DELIVERED");
+      assertThat(events).isZero();
+    }
+  }
+
+  @Test
+  void 승인을_연타해도_환불_요청은_한_번만_나간다() throws Exception {
+    Order order = deliveredOrder();
+    returnService.requestReturn(order.getAccountUuid(), order.getOrderUuid(), command(order));
+    OrderShop shop = order.getShops().get(0);
+    List<Callable<Object>> requests = new ArrayList<>();
+    for (int i = 0; i < REQUEST_COUNT; i++) {
+      requests.add(() -> returnService.approveReturn(shop.getShopUuid(),
+          shop.getOrderShopUuid()));
+    }
+
+    List<Throwable> results = ConcurrentRunner.run(requests);
+
+    assertThat(results.stream().filter(Objects::isNull)).hasSize(1);
+    assertThat(countEvents(jdbcTemplate, order, "OrderCancelRequested")).isOne();
   }
 
   private Order deliveredOrder() {
