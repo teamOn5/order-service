@@ -2,6 +2,7 @@ package com.teamon5.livepick.order.application.service;
 
 import com.msa.common.core.error.BusinessException;
 import com.msa.common.core.error.CommonErrorCode;
+import com.teamon5.livepick.order.domain.enums.DeliveryStatus;
 import com.teamon5.livepick.order.domain.enums.OrderStatus;
 import com.teamon5.livepick.order.domain.exception.OrderErrorCode;
 import com.teamon5.livepick.order.domain.model.Order;
@@ -54,11 +55,11 @@ public class OrderCompleteServiceImpl implements OrderCompleteService {
     return completed;
   }
 
-  // 조회 뒤 구매자가 먼저 확정했거나 상태가 바뀐 주문은 건너뛴다.
+  // 조회 뒤 구매자가 먼저 확정했거나 반품을 신청하는 등 상태가 바뀐 주문은 건너뛴다.
   private boolean autoCompleteOnce(UUID orderUuid) {
     return Boolean.TRUE.equals(transactionTemplate.execute(status -> {
       Order order = orderRepository.findByOrderUuid(orderUuid).orElse(null);
-      if (order == null || order.getStatus() != OrderStatus.PAID) {
+      if (order == null || order.getStatus() != OrderStatus.PAID || !allDelivered(order)) {
         return false;
       }
       order.complete(now());
@@ -94,6 +95,11 @@ public class OrderCompleteServiceImpl implements OrderCompleteService {
   // DB(DATETIME(6))에 저장되는 값과 첫 응답·이벤트의 확정 시각이 같도록 마이크로초로 자른다.
   private static LocalDateTime now() {
     return LocalDateTime.now().truncatedTo(ChronoUnit.MICROS);
+  }
+
+  private static boolean allDelivered(Order order) {
+    return order.getShops().stream()
+        .allMatch(shop -> shop.getDeliveryStatus() == DeliveryStatus.DELIVERED);
   }
 
   private static void requireAccount(UUID accountUuid) {
