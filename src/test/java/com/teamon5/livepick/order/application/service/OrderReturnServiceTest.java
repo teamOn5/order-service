@@ -2,6 +2,7 @@ package com.teamon5.livepick.order.application.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
 import com.msa.common.core.error.BusinessException;
 import com.msa.common.core.error.CommonErrorCode;
@@ -98,6 +99,27 @@ class OrderReturnServiceTest extends MySqlIntegrationTest {
         saved.getReturnUuid()), OrderErrorCode.RETURN_NOT_FOUND);
     assertErrorCode(() -> returnService.getReturn(order.getAccountUuid(), order.getOrderUuid(),
         UUID.randomUUID()), OrderErrorCode.RETURN_NOT_FOUND);
+  }
+
+  @Test
+  void 주문의_반품_신청을_최신순으로_주고_남의_주문은_404다() {
+    Order order = deliveredOrder();
+    assertThat(returnService.getReturns(order.getAccountUuid(), order.getOrderUuid())).isEmpty();
+    OrderReturn first = returnService.requestReturn(order.getAccountUuid(), order.getOrderUuid(),
+        command(order, ReturnReason.DAMAGED));
+    OrderShop shop = order.getShops().get(0);
+    returnService.rejectReturn(shop.getShopUuid(), shop.getOrderShopUuid(), "사용 흔적");
+    OrderReturn second = returnService.requestReturn(order.getAccountUuid(),
+        order.getOrderUuid(), command(order, ReturnReason.CHANGE_OF_MIND));
+
+    assertThat(returnService.getReturns(order.getAccountUuid(), order.getOrderUuid()))
+        .extracting(OrderReturn::getReturnUuid, OrderReturn::getStatus)
+        .containsExactly(tuple(second.getReturnUuid(), ReturnStatus.REQUESTED),
+            tuple(first.getReturnUuid(), ReturnStatus.REJECTED));
+    assertErrorCode(() -> returnService.getReturns(UUID.randomUUID(), order.getOrderUuid()),
+        OrderErrorCode.ORDER_NOT_FOUND);
+    assertErrorCode(() -> returnService.getReturns(null, order.getOrderUuid()),
+        CommonErrorCode.UNAUTHORIZED);
   }
 
   private Order paidOrder() {

@@ -139,6 +139,24 @@ class SellerOrderReturnServiceTest extends MySqlIntegrationTest {
     assertThat(countEvents(jdbcTemplate, order, CANCEL_REQUESTED)).isOne();
   }
 
+  @Test
+  void 판매자는_묶음의_가장_최근_반품을_보고_다른_쇼핑몰이나_신청이_없으면_404다() {
+    Order order = returnRequestedOrder();
+    OrderShop shop = order.getShops().get(0);
+    returnService.approveReturn(shop.getShopUuid(), shop.getOrderShopUuid());
+
+    OrderReturn found = returnService.getSellerReturn(shop.getShopUuid(),
+        shop.getOrderShopUuid());
+
+    assertThat(found.getStatus()).isEqualTo(ReturnStatus.APPROVED);
+    assertThat(found.getReason()).isEqualTo(ReturnReason.DEFECT_SELLER);
+    assertErrorCode(() -> returnService.getSellerReturn(UUID.randomUUID(),
+        shop.getOrderShopUuid()), OrderErrorCode.RETURN_NOT_FOUND);
+    OrderShop other = deliveredOrder().getShops().get(0);
+    assertErrorCode(() -> returnService.getSellerReturn(other.getShopUuid(),
+        other.getOrderShopUuid()), OrderErrorCode.RETURN_NOT_FOUND);
+  }
+
   private Order deliveredOrder() {
     Order order = OrderCancelFixture.markPaid(orderRepository, transactionManager,
         OrderCancelFixture.saveOrder(commandService, transactionManager, 1));

@@ -79,6 +79,24 @@ class OrderReturnRepositoryImplTest {
     assertThat(orderReturnRepository.findOpenByOrderShopUuid(UUID.randomUUID())).isEmpty();
   }
 
+  @Test
+  void 쇼핑몰_묶음들의_반품을_최신순으로_찾고_가장_최근_신청을_찾는다() {
+    OrderReturn first = create();
+    first.reject("사용 흔적", NOW);
+    orderReturnRepository.save(first);
+    OrderReturn second = orderReturnRepository.save(create());
+
+    assertThat(orderReturnRepository.findAllByOrderShopUuids(
+        List.of(shop.getOrderShopUuid(), UUID.randomUUID())))
+        .extracting(OrderReturn::getReturnUuid)
+        .containsExactly(second.getReturnUuid(), first.getReturnUuid());
+    assertThat(orderReturnRepository.findAllByOrderShopUuids(List.of())).isEmpty();
+    assertThat(orderReturnRepository.findLatestByOrderShopUuid(shop.getOrderShopUuid()))
+        .hasValueSatisfying(found ->
+            assertThat(found.getReturnUuid()).isEqualTo(second.getReturnUuid()));
+    assertThat(orderReturnRepository.findLatestByOrderShopUuid(UUID.randomUUID())).isEmpty();
+  }
+
   private OrderReturn create() {
     return OrderReturn.create(order, shop, ReturnReason.DAMAGED, null, PickupMethod.SELF_SEND,
         null, NOW);

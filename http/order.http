@@ -213,3 +213,11 @@ X-Account-Id: {{accountId}}
 ### [반품 조회] 404 - 남의 반품이거나 없는 반품 (ORDER4041)
 GET {{host}}/api/v1/orders/{{orderId}}/returns/{{returnId}}
 X-Account-Id: 99999999-9999-4999-8999-999999999999
+
+### [반품] 200 - 주문의 반품 신청 목록 (최신순, 첫 항목의 returnId로 상세 조회)
+GET {{host}}/api/v1/orders/{{orderId}}/returns
+X-Account-Id: {{accountId}}
+
+### [반품] 404 - 남의 주문의 반품 목록 (ORDER4040)
+GET {{host}}/api/v1/orders/{{orderId}}/returns
+X-Account-Id: 99999999-9999-4999-8999-999999999999

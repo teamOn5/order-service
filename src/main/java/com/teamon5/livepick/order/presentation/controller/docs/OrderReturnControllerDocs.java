@@ -9,6 +9,7 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.http.ResponseEntity;
 
@@ -46,6 +47,25 @@ public interface OrderReturnControllerDocs {
           @ExampleObject(name = "단순 변심 (직접 발송)",
               value = OrderApiExamples.RETURN_CHANGE_OF_MIND)}))
       OrderReturnRequest request);
+
+  @Operation(summary = "주문의 반품 신청 목록",
+      description = "본인 주문의 반품 신청을 최신순으로 준다. 거절된 뒤 다시 신청하면 여러 건이고,"
+          + " 첫 항목이 가장 최근 신청이다. 신청이 없으면 빈 목록이다.")
+  @ApiResponses({
+      @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200",
+          description = "조회 성공"),
+      @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401",
+          description = "로그인 필요(COMMON4010)"),
+      @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404",
+          description = "주문이 없거나 본인 주문이 아님(ORDER4040)")
+  })
+  ResponseEntity<ApiResponse<List<OrderReturnResponse>>> getReturns(
+      @Parameter(description = OrderApiExamples.ACCOUNT_ID_DESCRIPTION, examples = {
+          @ExampleObject(name = "로컬 테스트 구매자", value = OrderApiExamples.ACCOUNT_ID),
+          @ExampleObject(name = "다른 계정 (남의 주문 404 확인용)",
+              value = OrderApiExamples.OTHER_ACCOUNT_ID)})
+      UUID accountId,
+      @Parameter(description = "주문 ID (주문 생성·목록 응답의 orderId)") UUID orderId);
 
   @Operation(summary = "반품 신청 조회",
       description = "본인 주문의 반품 신청 내용과 처리 상태(REQUESTED·APPROVED·REJECTED·COMPLETED)를 준다.")

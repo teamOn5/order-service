@@ -11,6 +11,7 @@ import com.teamon5.livepick.order.domain.repository.OrderRepository;
 import com.teamon5.livepick.order.domain.repository.OrderReturnRepository;
 import com.teamon5.livepick.orderevent.application.service.OrderEventPublishService;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -57,6 +58,25 @@ public class OrderReturnServiceImpl implements OrderReturnService {
     return orderReturnRepository.findByReturnUuid(returnUuid)
         .filter(found -> found.getAccountUuid().equals(accountUuid)
             && found.getOrderUuid().equals(orderUuid))
+        .orElseThrow(() -> new BusinessException(OrderErrorCode.RETURN_NOT_FOUND));
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public List<OrderReturn> getReturns(UUID accountUuid, UUID orderUuid) {
+    requireAccount(accountUuid);
+    Order order = findOwnedOrder(accountUuid, orderUuid);
+    return orderReturnRepository.findAllByOrderShopUuids(order.getShops().stream()
+        .map(OrderShop::getOrderShopUuid)
+        .toList());
+  }
+
+  // 다른 쇼핑몰의 묶음이면 존재 여부를 드러내지 않도록 신청이 없는 것과 같이 응답한다.
+  @Override
+  @Transactional(readOnly = true)
+  public OrderReturn getSellerReturn(UUID shopUuid, UUID orderShopUuid) {
+    return orderReturnRepository.findLatestByOrderShopUuid(orderShopUuid)
+        .filter(found -> found.getShopUuid().equals(shopUuid))
         .orElseThrow(() -> new BusinessException(OrderErrorCode.RETURN_NOT_FOUND));
   }
 

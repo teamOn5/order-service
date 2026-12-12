@@ -177,3 +177,13 @@ Content-Type: application/json
 POST {{host}}/api/v1/seller/shops/{{shopId}}/orders/00000000-0000-4000-8000-000000000099/return/approve
 X-Account-Id: {{accountId}}
 X-User-Role: SELLER
+
+### [반품] 200 - 반품 신청 조회 (승인·거절 전 사유 확인)
+GET {{host}}/api/v1/seller/shops/{{shopId}}/orders/{{orderShopId}}/return
+X-Account-Id: {{accountId}}
+X-User-Role: SELLER
+
+### [반품] 404 - 반품 신청 없음 (ORDER4041)
+GET {{host}}/api/v1/seller/shops/{{shopId}}/orders/00000000-0000-4000-8000-000000000099/return
+X-Account-Id: {{accountId}}
+X-User-Role: SELLER

@@ -106,6 +106,19 @@ class OrderReturnControllerTest {
         .andExpect(jsonPath("$.data.pickupMethod").value("COURIER_PICKUP"));
   }
 
+  @Test
+  void 주문의_반품_신청_목록을_조회한다() throws Exception {
+    OrderReturn orderReturn = orderReturn();
+    when(returnService.getReturns(ACCOUNT, orderReturn.getOrderUuid()))
+        .thenReturn(List.of(orderReturn));
+
+    mockMvc.perform(get("/api/v1/orders/{orderId}/returns", orderReturn.getOrderUuid())
+            .header("X-Account-Id", ACCOUNT))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data[0].returnId").value(orderReturn.getReturnUuid().toString()))
+        .andExpect(jsonPath("$.data[0].status").value("REQUESTED"));
+  }
+
   private static OrderReturn orderReturn() {
     OrderItem item = OrderItem.create(UUID.randomUUID(), null, null,
         PurchaseSource.productPage(), new ProductSnapshot("머그", null, null, null), 10_000L,

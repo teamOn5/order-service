@@ -15,6 +15,11 @@ public class SellerOrderReturnFacade {
   private final ShopPermissionService shopPermissionService;
   private final OrderReturnService orderReturnService;
 
+  public OrderReturn get(UUID accountUuid, UUID shopUuid, UUID orderShopUuid) {
+    shopPermissionService.validateShopAdmin(accountUuid, shopUuid);
+    return orderReturnService.getSellerReturn(shopUuid, orderShopUuid);
+  }
+
   public OrderReturn approve(UUID accountUuid, UUID shopUuid, UUID orderShopUuid) {
     shopPermissionService.validateShopAdmin(accountUuid, shopUuid);
     return orderReturnService.approveReturn(shopUuid, orderShopUuid);

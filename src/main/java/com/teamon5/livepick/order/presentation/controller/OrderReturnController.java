@@ -7,6 +7,7 @@ import com.teamon5.livepick.order.presentation.controller.docs.OrderReturnContro
 import com.teamon5.livepick.order.presentation.dto.OrderReturnRequest;
 import com.teamon5.livepick.order.presentation.dto.OrderReturnResponse;
 import jakarta.validation.Valid;
+import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -33,6 +34,16 @@ public class OrderReturnController implements OrderReturnControllerDocs {
       @Valid @RequestBody OrderReturnRequest request) {
     return ApiResponses.created(OrderReturnResponse.from(
         orderReturnService.requestReturn(accountId, orderId, request.toCommand())));
+  }
+
+  @Override
+  @GetMapping
+  public ResponseEntity<ApiResponse<List<OrderReturnResponse>>> getReturns(
+      @RequestHeader(value = "X-Account-Id", required = false) UUID accountId,
+      @PathVariable UUID orderId) {
+    return ApiResponses.ok(orderReturnService.getReturns(accountId, orderId).stream()
+        .map(OrderReturnResponse::from)
+        .toList());
   }
 
   @Override

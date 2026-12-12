@@ -4,6 +4,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -109,6 +110,27 @@ class SellerOrderReturnControllerTest {
     mockMvc.perform(post(URL + "/approve", SHOP, ORDER_SHOP).header("X-Account-Id", ACCOUNT))
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.code").value("ORDER40913"));
+  }
+
+  @Test
+  void 반품_신청을_조회하면_사유와_상태를_응답한다() throws Exception {
+    when(returnService.getSellerReturn(SHOP, ORDER_SHOP)).thenReturn(orderReturn());
+
+    mockMvc.perform(get(URL, SHOP, ORDER_SHOP).header("X-Account-Id", ACCOUNT))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.reasonCode").value("DEFECT_SELLER"))
+        .andExpect(jsonPath("$.data.status").value("REQUESTED"));
+  }
+
+  @Test
+  void 쇼핑몰_관리자가_아니면_반품을_조회할_수_없다() throws Exception {
+    doThrow(new BusinessException(CommonErrorCode.FORBIDDEN))
+        .when(permissionService).validateShopAdmin(ACCOUNT, SHOP);
+
+    mockMvc.perform(get(URL, SHOP, ORDER_SHOP).header("X-Account-Id", ACCOUNT))
+        .andExpect(status().isForbidden());
+
+    verifyNoInteractions(returnService);
   }
 
   private static OrderReturn orderReturn() {
