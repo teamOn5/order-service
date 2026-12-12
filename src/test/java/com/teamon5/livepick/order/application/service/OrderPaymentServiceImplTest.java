@@ -20,6 +20,7 @@ import com.teamon5.livepick.order.domain.model.ProductSnapshot;
 import com.teamon5.livepick.order.domain.model.PurchaseSource;
 import com.teamon5.livepick.order.domain.model.Receiver;
 import com.teamon5.livepick.order.domain.repository.OrderRepository;
+import com.teamon5.livepick.order.domain.repository.OrderReturnRepository;
 import com.teamon5.livepick.ordercoupon.application.service.OrderCouponQueryService;
 import com.teamon5.livepick.orderevent.application.service.OrderEventPublishService;
 import java.time.LocalDateTime;
@@ -42,6 +43,9 @@ class OrderPaymentServiceImplTest {
 
   @Mock
   private OrderRepository orderRepository;
+
+  @Mock
+  private OrderReturnRepository orderReturnRepository;
 
   @Mock
   private OrderCouponQueryService orderCouponQueryService;

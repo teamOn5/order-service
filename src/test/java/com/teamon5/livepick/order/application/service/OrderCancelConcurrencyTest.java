@@ -13,6 +13,7 @@ import com.teamon5.livepick.order.domain.model.Order;
 import com.teamon5.livepick.order.domain.model.OrderShop;
 import com.teamon5.livepick.order.domain.repository.OrderRepository;
 import com.teamon5.livepick.order.infrastructure.repository.OrderRepositoryImpl;
+import com.teamon5.livepick.order.infrastructure.repository.OrderReturnRepositoryImpl;
 import com.teamon5.livepick.ordercoupon.application.service.OrderCouponCommandServiceImpl;
 import com.teamon5.livepick.ordercoupon.application.service.OrderCouponQueryServiceImpl;
 import com.teamon5.livepick.ordercoupon.infrastructure.repository.OrderCouponRepositoryImpl;
@@ -39,7 +40,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 @Import({OrderCancelServiceImpl.class, OrderCommandServiceImpl.class, OrderRepositoryImpl.class,
     OrderCouponCommandServiceImpl.class, OrderCouponQueryServiceImpl.class,
     OrderCouponRepositoryImpl.class, OrderEventPublishServiceImpl.class,
-    OutboxEventRepositoryImpl.class, OrderPaymentServiceImpl.class,
+    OutboxEventRepositoryImpl.class, OrderPaymentServiceImpl.class, OrderReturnRepositoryImpl.class,
     PaymentEventServiceImpl.class, ProcessedEventRepositoryImpl.class})
 class OrderCancelConcurrencyTest extends MySqlIntegrationTest {
 
