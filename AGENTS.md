@@ -113,7 +113,7 @@
   - Kafka 메시지는 `common-event`(`com.teamon5:common-event`, order는 `v1.4.0` 사용)의 `EventEnvelope` 규격과 `EventJson` 직렬화를 사용한다. 이벤트 추가·발행·수신 방법은 `common-module/common-event/README.md`를 따른다.
   - 토픽은 도메인 단위(`order.events`, `payment.events`)이고 Kafka key는 `aggregateUuid`다. 구독자는 `eventType`으로 분기한다.
   - 판매자 매출 통계 API는 포함하지 않고 `order.paid` / `order.canceled` 원천 이벤트만 발행한다.
-  - `auth.user.soft-deleted` 수신 시 `CREATED` 미결제 주문을 취소하고, 일반 운영 주문 데이터의 불필요한 수령인·프로필 정보는 즉시 마스킹·삭제하며 법정 보존 대상 거래기록만 분리 보관한다.
+  - 회원 탈퇴(`auth.events` / `AccountWithdrawn`) 수신 시 `CREATED` 미결제 주문을 취소 요청하고(O-23), 결제된 주문은 그대로 진행한다. 4-1 보존 기간 결정 후 일반 운영 주문 데이터의 불필요한 수령인·프로필 정보는 즉시 마스킹·삭제하며 법정 보존 대상 거래기록만 분리 보관한다.
 
 ### 4-0. 주문·결제 이벤트 흐름 (확정)
 > 이벤트 이름·토픽·payload 필드는 **`docs/order_event_contract.md`**(order)와 **`docs/payment_event_contract.md`**(payment)를 따른다. 아래 표의 `order.created` 같은 표기는 `order.events` 토픽의 `OrderCreated` 이벤트를 뜻한다. (이벤트별 토픽 사용 금지)

@@ -11,6 +11,7 @@ import com.teamon5.livepick.order.domain.repository.OrderRepository;
 import com.teamon5.livepick.orderevent.application.service.OrderEventPublishService;
 import com.teamon5.livepick.order.domain.enums.OrderStatus;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.BiFunction;
@@ -84,6 +85,28 @@ public class OrderCancelServiceImpl implements OrderCancelService {
     Order saved = orderRepository.save(order);
     orderEventPublishService.publish(
         OrderEventPayloads.couponReleasedCancelRequested(saved, LocalDateTime.now()));
+  }
+
+  @Override
+  @Transactional
+  public void requestWithdrawnCancel(UUID accountUuid) {
+    List<UUID> orderUuids =
+        orderRepository.findOrderUuidsByAccountAndStatus(accountUuid, OrderStatus.CREATED);
+    for (UUID orderUuid : orderUuids) {
+      Order order = orderRepository.findByOrderUuid(orderUuid).orElseThrow();
+      // 목록 조회 뒤 결제가 먼저 반영된 주문은 결제된 주문 정책대로 그대로 둔다.
+      if (order.getStatus() != OrderStatus.CREATED) {
+        log.info("탈퇴 회원 주문이 결제 전 상태가 아니라 건너뜁니다. orderUuid={}, status={}",
+            orderUuid, order.getStatus());
+        continue;
+      }
+      order.requestCancel(UUID.randomUUID(), CancelReason.USER_WITHDRAWN);
+      Order saved = orderRepository.save(order);
+      orderEventPublishService.publish(
+          OrderEventPayloads.withdrawnCancelRequested(saved, LocalDateTime.now()));
+    }
+    log.info("탈퇴 회원의 결제 전 주문을 취소 요청했습니다. accountUuid={}, count={}", accountUuid,
+        orderUuids.size());
   }
 
   private OrderCancelResult requestOnce(Supplier<Order> orderLoader, CancelReason reason,

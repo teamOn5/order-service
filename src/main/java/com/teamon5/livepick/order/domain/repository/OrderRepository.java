@@ -31,4 +31,6 @@ public interface OrderRepository {
 
   // 결제 완료 주문 중 모든 쇼핑몰 묶음이 deliveredBefore 이전에 배송 완료된 주문을 오래된 순으로 고른다.
   List<UUID> findAutoCompletableOrderUuids(LocalDateTime deliveredBefore, int limit);
+
+  List<UUID> findOrderUuidsByAccountAndStatus(UUID accountUuid, OrderStatus status);
 }

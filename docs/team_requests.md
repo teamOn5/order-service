@@ -140,10 +140,10 @@
 
 | # | 우선 | 요청 | 이유 |
 |---|---|---|---|
-| AU-1 | P1 | Outbox **Kafka relay 구현** | 현재 `LoggingAuthEventRelay`라 이벤트가 로그로만 나감 |
-| AU-2 | P1 | **회원 탈퇴 이벤트** 발행 (최소 `accountUuid`, `withdrawnAt`, aggregateType `USER`) | 탈퇴 회원의 미결제 주문 취소, 개인정보 마스킹 |
+| AU-1 | P1 | Outbox **Kafka relay 구현** | 현재 `LoggingAuthEventRelay`라 이벤트가 로그로만 나감. **완료**: auth #30 (`ACCOUNT_WITHDRAWN`만 Kafka 발행) |
+| AU-2 | P1 | **회원 탈퇴 이벤트** 발행 (최소 `accountUuid`, `withdrawnAt`, aggregateType `USER`) | 탈퇴 회원의 미결제 주문 취소, 개인정보 마스킹. **완료**: common-event 1.10.0 `AccountWithdrawnEvent`, auth #33 |
 
-**[회신]** 탈퇴 이벤트 이름·토픽 (예: `auth.events` / `AccountWithdrawn`)
+**[회신]** 탈퇴 이벤트 이름·토픽: `auth.events` / `AccountWithdrawn` (key `accountUuid`)
 
 ---
 
@@ -194,5 +194,5 @@
 - [ ] coupon: 예약 3단계 API 초안, 부분 취소 시 복원 정책
 - [ ] shop: shop 쿠폰 테이블 처리
 - [ ] user: 배송지 API 응답 필드, 실명 제공 여부
-- [ ] auth: 탈퇴 이벤트 이름·토픽
+- [x] auth: 탈퇴 이벤트 이름·토픽
 - [ ] payment: READY 처리 방식, 이벤트 이름, 승인·취소 겹침 처리
