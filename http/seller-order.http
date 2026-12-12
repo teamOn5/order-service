@@ -142,3 +142,38 @@ Content-Type: application/json
 {
   "deliveryStatus": "RETURNED"
 }
+
+### [반품] 200 - 반품 승인 (주문 CANCEL_REQUESTED, 환불 요청)
+POST {{host}}/api/v1/seller/shops/{{shopId}}/orders/{{orderShopId}}/return/approve
+X-Account-Id: {{accountId}}
+X-User-Role: SELLER
+
+### [반품] 409 - 이미 승인된 반품 (ORDER40913) — 위 요청을 한 번 더
+POST {{host}}/api/v1/seller/shops/{{shopId}}/orders/{{orderShopId}}/return/approve
+X-Account-Id: {{accountId}}
+X-User-Role: SELLER
+
+### [반품] 200 - 반품 거절 (배송 DELIVERED로 복귀)
+POST {{host}}/api/v1/seller/shops/{{shopId}}/orders/{{orderShopId}}/return/reject
+X-Account-Id: {{accountId}}
+X-User-Role: SELLER
+Content-Type: application/json
+
+{
+  "rejectReason": "사용 흔적이 있어 반품할 수 없습니다."
+}
+
+### [반품] 400 - 거절 사유 없음
+POST {{host}}/api/v1/seller/shops/{{shopId}}/orders/{{orderShopId}}/return/reject
+X-Account-Id: {{accountId}}
+X-User-Role: SELLER
+Content-Type: application/json
+
+{
+  "rejectReason": ""
+}
+
+### [반품] 404 - 진행 중인 반품 신청 없음 (ORDER4041)
+POST {{host}}/api/v1/seller/shops/{{shopId}}/orders/00000000-0000-4000-8000-000000000099/return/approve
+X-Account-Id: {{accountId}}
+X-User-Role: SELLER
