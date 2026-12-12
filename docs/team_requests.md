@@ -170,7 +170,7 @@
 
 | # | 우선 | 요청 | 이유 |
 |---|---|---|---|
-| GW-1 | **P0** | 주문 라우트 추가 (live·coupon과 같은 경로 직접 라우팅): `/api/v1/orders/**`, `/api/v1/seller/shops/*/orders/**`, `/api/v1/payments/**`, api-docs `/api/order/v3/api-docs` → `lb://order-service`. `/order-service/**` prefix 라우트와 `/internal/**` 라우트는 만들지 않음 | 내부 API(`/internal/orders/**`)를 외부에 노출하지 않기 위함. 진행: 구매자 라우트·Swagger 카탈로그 반영, 판매자 라우트 gateway-server#3, 결제 라우트 미정 |
+| GW-1 | **P0** | 주문 라우트 추가 (live·coupon과 같은 경로 직접 라우팅): `/api/v1/orders/**`, `/api/v1/seller/shops/*/orders/**`, `/api/v1/payments/**`, api-docs `/api/order/v3/api-docs` → `lb://order-service`. `/order-service/**` prefix 라우트와 `/internal/**` 라우트는 만들지 않음 | 내부 API(`/internal/orders/**`)를 외부에 노출하지 않기 위함. 완료: 구매자 라우트·Swagger 카탈로그, 판매자 라우트 gateway-server#3, 결제 라우트 gateway-server#14 |
 | GW-2 | P1 | **`X-User-Role`** 헤더 주입 (MEMBER / SELLER / MANAGER) | 판매자 주문·배송 API 권한 검증. **완료**: Gateway가 역할 헤더와 서명을 넣고 `/api/v1/seller/**`는 SELLER·MANAGER만 통과시킨다 |
 | GW-3 | P2 | user-service 이름 변경(`user-profile-service`)에 맞춘 라우트 PR #2 머지 여부 | gateway-server PR #2 |
 
