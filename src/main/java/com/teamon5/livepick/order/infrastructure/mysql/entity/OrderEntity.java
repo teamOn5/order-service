@@ -1,5 +1,6 @@
 package com.teamon5.livepick.order.infrastructure.mysql.entity;
 
+import com.teamon5.livepick.order.domain.enums.CancelReason;
 import com.teamon5.livepick.order.domain.enums.OrderSource;
 import com.teamon5.livepick.order.domain.enums.OrderStatus;
 import jakarta.persistence.Column;
@@ -54,6 +55,10 @@ public class OrderEntity {
   @Column(name = "cancel_request_uuid", length = 36)
   private UUID cancelRequestUuid;
 
+  @Enumerated(EnumType.STRING)
+  @Column(name = "cancel_reason", length = 30)
+  private CancelReason cancelReason;
+
   @Column(name = "total_regular_amount", nullable = false)
   private long totalRegularAmount;
 
@@ -105,18 +110,22 @@ public class OrderEntity {
   @Column(name = "canceled_at")
   private LocalDateTime canceledAt;
 
+  @Column(name = "completed_at")
+  private LocalDateTime completedAt;
+
   @Version
   @Column(name = "version", nullable = false)
   private Long version;
 
   public OrderEntity(Long id, UUID orderUuid, String orderNumber, UUID accountUuid,
       String idempotencyKey, OrderSource orderSource, OrderStatus status,
-      OrderStatus statusBeforeCancel, UUID cancelRequestUuid, long totalRegularAmount,
-      long totalProductAmount, long totalDiscountAmount, long totalDeliveryFee,
-      long finalPaymentAmount, long totalRefundedAmount, String ordererName,
+      OrderStatus statusBeforeCancel, UUID cancelRequestUuid, CancelReason cancelReason,
+      long totalRegularAmount, long totalProductAmount, long totalDiscountAmount,
+      long totalDeliveryFee, long finalPaymentAmount, long totalRefundedAmount, String ordererName,
       String receiverName, String receiverPhone, String zipCode, String address,
       String addressDetail, String addressAlias, UUID sourceAddressUuid,
-      LocalDateTime orderedAt, LocalDateTime paidAt, LocalDateTime canceledAt, Long version) {
+      LocalDateTime orderedAt, LocalDateTime paidAt, LocalDateTime canceledAt,
+      LocalDateTime completedAt, Long version) {
     this.id = id;
     this.orderUuid = orderUuid;
     this.orderNumber = orderNumber;
@@ -126,6 +135,7 @@ public class OrderEntity {
     this.status = status;
     this.statusBeforeCancel = statusBeforeCancel;
     this.cancelRequestUuid = cancelRequestUuid;
+    this.cancelReason = cancelReason;
     this.totalRegularAmount = totalRegularAmount;
     this.totalProductAmount = totalProductAmount;
     this.totalDiscountAmount = totalDiscountAmount;
@@ -143,6 +153,7 @@ public class OrderEntity {
     this.orderedAt = orderedAt;
     this.paidAt = paidAt;
     this.canceledAt = canceledAt;
+    this.completedAt = completedAt;
     this.version = version;
   }
 }

@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.msa.common.core.error.BusinessException;
+import com.teamon5.livepick.order.domain.enums.CancelReason;
 import com.teamon5.livepick.order.domain.enums.DeliveryStatus;
 import com.teamon5.livepick.order.domain.enums.OrderItemStatus;
 import com.teamon5.livepick.order.domain.enums.OrderSource;
@@ -28,14 +29,16 @@ class OrderRestoreTest {
         3_000L, "{}", null, DeliveryStatus.READY_FOR_SHIPPING, List.of(item));
 
     Order order = Order.restore(1L, UUID.randomUUID(), "ORD1", ACCOUNT_UUID, "idem",
-        OrderSource.DIRECT, OrderStatus.CANCEL_REQUESTED, OrderStatus.PAID, CANCEL_REQUEST, 0L,
-        null, RECEIVER, List.of(shop), NOW, NOW.plusMinutes(1), null, 3L);
+        OrderSource.DIRECT, OrderStatus.CANCEL_REQUESTED, OrderStatus.PAID, CANCEL_REQUEST,
+        CancelReason.SELLER_REQUEST, 0L, null, RECEIVER, List.of(shop), NOW, NOW.plusMinutes(1),
+        null, 3L);
 
     assertThat(order.getId()).isEqualTo(1L);
     assertThat(order.getVersion()).isEqualTo(3L);
     assertThat(order.getStatus()).isEqualTo(OrderStatus.CANCEL_REQUESTED);
     assertThat(order.getStatusBeforeCancel()).isEqualTo(OrderStatus.PAID);
     assertThat(order.getCancelRequestUuid()).isEqualTo(CANCEL_REQUEST);
+    assertThat(order.getCancelReason()).isEqualTo(CancelReason.SELLER_REQUEST);
     assertThat(order.wasPaid()).isTrue();
     assertThat(order.getFinalPaymentAmount()).isEqualTo(22_000L);
     assertThat(shop.getId()).isEqualTo(2L);
@@ -50,8 +53,8 @@ class OrderRestoreTest {
         0L, null, null, DeliveryStatus.READY_FOR_SHIPPING,
         List.of(restoredItem(5_000L, 1, 0L)));
     Order order = Order.restore(1L, UUID.randomUUID(), "ORD1", ACCOUNT_UUID, "idem",
-        OrderSource.DIRECT, OrderStatus.CANCEL_REQUESTED, OrderStatus.PAID, CANCEL_REQUEST, 0L,
-        null, RECEIVER, List.of(shop), NOW, NOW, null, 0L);
+        OrderSource.DIRECT, OrderStatus.CANCEL_REQUESTED, OrderStatus.PAID, CANCEL_REQUEST,
+        CancelReason.BUYER_REQUEST, 0L, null, RECEIVER, List.of(shop), NOW, NOW, null, 0L);
 
     order.revertCancelRequest(CANCEL_REQUEST);
 

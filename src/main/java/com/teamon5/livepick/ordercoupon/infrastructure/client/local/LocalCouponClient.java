@@ -3,6 +3,7 @@ package com.teamon5.livepick.ordercoupon.infrastructure.client.local;
 import com.msa.common.core.error.BusinessException;
 import com.teamon5.livepick.ordercoupon.application.client.CouponClient;
 import com.teamon5.livepick.ordercoupon.application.client.dto.CouponQuote;
+import com.teamon5.livepick.ordercoupon.application.dto.CouponReservation;
 import com.teamon5.livepick.ordercoupon.domain.exception.OrderCouponErrorCode;
 import com.teamon5.livepick.ordercoupon.domain.model.DiscountPolicy;
 import java.math.BigDecimal;
@@ -13,7 +14,7 @@ import java.util.UUID;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
-// coupon-service 예약·할인 계산 API(CP-1·CP-2)가 생기기 전까지 로컬에서 쓰는 메모리 쿠폰이다.
+// local 프로필에서 coupon-service 대신 쓰는 메모리 쿠폰이다. 예약하면서 할인액을 계산한다.
 // 어떤 회원이든 같은 쿠폰을 가진 것으로 보고, 쿠폰 하나는 한 주문만 잡을 수 있다.
 // 사용 중인지 확인하고 잡는 일이 한 번에 일어나야 하므로 두 메서드를 같은 락으로 묶는다.
 @Component
@@ -46,32 +47,30 @@ public class LocalCouponClient implements CouponClient {
   private final Map<UUID, List<UUID>> reservations = new HashMap<>();
 
   @Override
-  public CouponQuote quote(UUID accountUuid, UUID userCouponUuid, UUID shopUuid,
-      long orderAmount) {
-    LocalCoupon coupon = usableCoupon(userCouponUuid);
-    long discountAmount = coupon.policy().discountFor(orderAmount);
-    if (!coupon.shopUuid().equals(shopUuid) || discountAmount == 0L) {
-      throw new BusinessException(OrderCouponErrorCode.COUPON_NOT_APPLICABLE);
-    }
-    return new CouponQuote(coupon.couponUuid(), userCouponUuid, coupon.name(),
-        coupon.description(), coupon.policy(), discountAmount);
-  }
-
-  @Override
-  public synchronized void reserve(UUID orderUuid, UUID accountUuid,
-      List<UUID> userCouponUuids) {
+  public synchronized List<CouponQuote> reserve(UUID orderUuid, UUID accountUuid,
+      List<CouponReservation> coupons) {
+    List<CouponQuote> quotes = coupons.stream().map(LocalCouponClient::quote).toList();
     if (reservations.containsKey(orderUuid)) {
-      return;
+      return quotes;
     }
-    List<UUID> requested = userCouponUuids.stream().distinct().toList();
-    requested.forEach(userCouponUuid -> {
-      usableCoupon(userCouponUuid);
-      if (reservedBy.containsKey(userCouponUuid)) {
-        throw new BusinessException(OrderCouponErrorCode.COUPON_ALREADY_RESERVED);
-      }
-    });
+    List<UUID> requested =
+        coupons.stream().map(CouponReservation::userCouponUuid).distinct().toList();
+    if (requested.stream().anyMatch(reservedBy::containsKey)) {
+      throw new BusinessException(OrderCouponErrorCode.COUPON_ALREADY_RESERVED);
+    }
     requested.forEach(userCouponUuid -> reservedBy.put(userCouponUuid, orderUuid));
     reservations.put(orderUuid, requested);
+    return quotes;
+  }
+
+  private static CouponQuote quote(CouponReservation reservation) {
+    LocalCoupon coupon = usableCoupon(reservation.userCouponUuid());
+    long discountAmount = coupon.policy().discountFor(reservation.orderAmount());
+    if (!coupon.shopUuid().equals(reservation.shopUuid()) || discountAmount == 0L) {
+      throw new BusinessException(OrderCouponErrorCode.COUPON_NOT_APPLICABLE);
+    }
+    return new CouponQuote(coupon.couponUuid(), reservation.userCouponUuid(), coupon.name(),
+        coupon.description(), coupon.policy(), discountAmount);
   }
 
   @Override

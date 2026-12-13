@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
 class LocalClientsTest {
 
   @Test
-  void 로컬_쇼핑몰은_영업_중과_휴업_두_곳만_있다() {
+  void 로컬_쇼핑몰은_휴업_쇼핑몰_외에는_영업_중이다() {
     LocalShopClient client = new LocalShopClient();
 
     assertThat(client.findShop(LocalShopClient.ACTIVE_SHOP)).hasValueSatisfying(shop -> {
@@ -21,7 +21,12 @@ class LocalClientsTest {
     });
     assertThat(client.findShop(LocalShopClient.CLOSED_SHOP))
         .hasValueSatisfying(shop -> assertThat(shop.orderable()).isFalse());
-    assertThat(client.findShop(UUID.randomUUID())).isEmpty();
+    // 쿠폰 연동 테스트용 임시 변경: 고정 쇼핑몰이 아니어도 요청한 ID의 영업 중인 쇼핑몰로 본다.
+    UUID requested = UUID.randomUUID();
+    assertThat(client.findShop(requested)).hasValueSatisfying(shop -> {
+      assertThat(shop.shopUuid()).isEqualTo(requested);
+      assertThat(shop.orderable()).isTrue();
+    });
   }
 
   @Test

@@ -6,10 +6,12 @@ import com.msa.common.web.response.ApiResponses;
 import com.teamon5.livepick.order.application.dto.OrderCreateResult;
 import com.teamon5.livepick.order.application.facade.OrderCreateFacade;
 import com.teamon5.livepick.order.application.service.OrderCancelService;
+import com.teamon5.livepick.order.application.service.OrderCompleteService;
 import com.teamon5.livepick.order.application.service.OrderQueryService;
 import com.teamon5.livepick.order.presentation.controller.docs.OrderControllerDocs;
 import com.teamon5.livepick.order.presentation.dto.OrderCancelRequest;
 import com.teamon5.livepick.order.presentation.dto.OrderCancelResponse;
+import com.teamon5.livepick.order.presentation.dto.OrderConfirmResponse;
 import com.teamon5.livepick.order.presentation.dto.OrderCreateRequest;
 import com.teamon5.livepick.order.presentation.dto.OrderCreateResponse;
 import com.teamon5.livepick.order.presentation.dto.OrderDetailResponse;
@@ -36,6 +38,7 @@ public class OrderController implements OrderControllerDocs {
   private final OrderQueryService orderQueryService;
   private final OrderCreateFacade orderCreateFacade;
   private final OrderCancelService orderCancelService;
+  private final OrderCompleteService orderCompleteService;
 
   // 새로 만들면 201, 같은 Idempotency-Key로 이미 만든 주문이면 200으로 그 주문을 돌려준다.
   @Override
@@ -79,5 +82,14 @@ public class OrderController implements OrderControllerDocs {
     String reasonDetail = request == null ? null : request.reasonDetail();
     return ApiResponses.ok(OrderCancelResponse.from(
         orderCancelService.requestCancel(accountId, orderId, reasonDetail)));
+  }
+
+  @Override
+  @PostMapping("/{orderId}/confirm")
+  public ResponseEntity<ApiResponse<OrderConfirmResponse>> confirmPurchase(
+      @RequestHeader(value = "X-Account-Id", required = false) UUID accountId,
+      @PathVariable UUID orderId) {
+    return ApiResponses.ok(
+        OrderConfirmResponse.from(orderCompleteService.confirm(accountId, orderId)));
   }
 }

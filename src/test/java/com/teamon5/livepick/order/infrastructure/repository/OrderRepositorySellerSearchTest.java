@@ -3,6 +3,7 @@ package com.teamon5.livepick.order.infrastructure.repository;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.msa.common.core.page.PageResult;
+import com.teamon5.livepick.order.domain.enums.CancelReason;
 import com.teamon5.livepick.order.domain.enums.DeliveryStatus;
 import com.teamon5.livepick.order.domain.enums.OrderSource;
 import com.teamon5.livepick.order.domain.enums.OrderStatus;
@@ -70,7 +71,7 @@ class OrderRepositorySellerSearchTest {
     UUID shop = UUID.randomUUID();
     paid(save(DAY1, shop));
     Order cancelRequested = paid(save(DAY1.plusDays(1), shop));
-    cancelRequested.requestCancel(UUID.randomUUID());
+    cancelRequested.requestCancel(UUID.randomUUID(), CancelReason.BUYER_REQUEST);
     orderRepository.save(cancelRequested);
     paid(save(DAY1.plusDays(2), shop));
     flushAndClear();

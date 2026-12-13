@@ -18,6 +18,7 @@ import com.teamon5.livepick.order.application.dto.OrderCreateCommand;
 import com.teamon5.livepick.order.application.dto.OrderCreateResult;
 import com.teamon5.livepick.order.application.facade.OrderCreateFacade;
 import com.teamon5.livepick.order.application.service.OrderCancelService;
+import com.teamon5.livepick.order.application.service.OrderCompleteService;
 import com.teamon5.livepick.order.application.service.OrderQueryService;
 import com.teamon5.livepick.order.domain.enums.DeliveryStatus;
 import com.teamon5.livepick.order.domain.enums.OrderItemStatus;
@@ -52,7 +53,7 @@ class OrderControllerCreateTest {
   private final OrderCreateFacade facade = mock(OrderCreateFacade.class);
   private final MockMvc mockMvc = MockMvcBuilders
       .standaloneSetup(new OrderController(mock(OrderQueryService.class), facade,
-          mock(OrderCancelService.class)))
+          mock(OrderCancelService.class), mock(OrderCompleteService.class)))
       .setControllerAdvice(new GlobalExceptionHandler())
       .build();
 
@@ -159,7 +160,7 @@ class OrderControllerCreateTest {
     OrderShop shop = OrderShop.restore(20L, UUID.randomUUID(), SHOP, "쇼핑몰", null, 3_000L,
         null, null, DeliveryStatus.BEFORE_PAYMENT, List.of(item));
     return Order.restore(10L, UUID.randomUUID(), "ORD1", ACCOUNT, KEY, OrderSource.DIRECT,
-        OrderStatus.CREATED, null, null, 0L, null,
+        OrderStatus.CREATED, null, null, null, 0L, null,
         new Receiver("홍길동", "010", "06236", "서울", null, null, null), List.of(shop),
         LocalDateTime.of(2026, 12, 4, 10, 0), null, null, 0L);
   }

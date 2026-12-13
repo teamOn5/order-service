@@ -54,7 +54,7 @@ class OrderTest {
   @Test
   void 저장된_주문은_주문번호를_바꿀_수_없다() {
     Order saved = Order.restore(1L, UUID.randomUUID(), "ORD1", ACCOUNT_UUID, "idem",
-        OrderSource.DIRECT, OrderStatus.CREATED, null, null, 0L, null, RECEIVER,
+        OrderSource.DIRECT, OrderStatus.CREATED, null, null, null, 0L, null, RECEIVER,
         List.of(shop(0L, item(1_000L, 1, 0L))), NOW, null, null, 0L);
 
     assertThatThrownBy(() -> saved.renumber("ORD2")).isInstanceOf(IllegalStateException.class);

@@ -1,0 +1,107 @@
+@host = http://localhost:8080
+@accountId = 11111111-1111-4111-8111-111111111111
+# order.http로 주문을 만든 뒤 응답의 orderId로 바꾼다. 결제는 OrderCreated를 받은 뒤 생긴다.
+@orderId = 00000000-0000-4000-8000-000000000001
+
+### [준비 조회] 결제위젯에 넘길 값 (200, 결제가 아직 없으면 409 PAYMENT4090)
+GET {{host}}/api/v1/payments/orders/{{orderId}}
+X-Account-Id: {{accountId}}
+
+### [준비 조회] 로그인 없음 (401 COMMON4010)
+GET {{host}}/api/v1/payments/orders/{{orderId}}
+
+### [준비 조회] 다른 사람의 결제 (404 PAYMENT4040)
+GET {{host}}/api/v1/payments/orders/{{orderId}}
+X-Account-Id: 99999999-9999-4999-8999-999999999999
+
+### [준비 조회] 없는 주문 (409 PAYMENT4090, payment는 order를 조회하지 않는다)
+GET {{host}}/api/v1/payments/orders/{{$uuid}}
+X-Account-Id: {{accountId}}
+
+### [승인] successUrl로 받은 값으로 승인 (200, 같은 paymentKey로 다시 보내도 200)
+# local 프로필: paymentKey가 fail_로 시작하면 402, unknown_으로 시작하면 202
+@paymentId = 00000000-0000-4000-8000-0000000000a1
+POST {{host}}/api/v1/payments/{{paymentId}}/confirm
+X-Account-Id: {{accountId}}
+Content-Type: application/json
+
+{
+  "paymentKey": "tgen_local_0001",
+  "amount": 58000
+}
+
+### [승인] 카드사 거절 (402 PAYMENT4020, errors[0].value = REJECT_CARD_COMPANY)
+POST {{host}}/api/v1/payments/{{paymentId}}/confirm
+X-Account-Id: {{accountId}}
+Content-Type: application/json
+
+{
+  "paymentKey": "fail_local_0001",
+  "amount": 58000
+}
+
+### [승인] 결과 확인 중 (202 COMMON2020, status = PROCESSING)
+POST {{host}}/api/v1/payments/{{paymentId}}/confirm
+X-Account-Id: {{accountId}}
+Content-Type: application/json
+
+{
+  "paymentKey": "unknown_local_0001",
+  "amount": 58000
+}
+
+### [승인] 금액 불일치 (400 PAYMENT4000, 토스를 부르지 않음)
+POST {{host}}/api/v1/payments/{{paymentId}}/confirm
+X-Account-Id: {{accountId}}
+Content-Type: application/json
+
+{
+  "paymentKey": "tgen_local_0001",
+  "amount": 1000
+}
+
+### [승인] 요청 형식 오류 (400 COMMON4000)
+POST {{host}}/api/v1/payments/{{paymentId}}/confirm
+X-Account-Id: {{accountId}}
+Content-Type: application/json
+
+{
+  "amount": 58000
+}
+
+### [실패] 사용자가 결제창을 닫음 (200, status = READY 유지, 다시 결제 가능)
+POST {{host}}/api/v1/payments/{{paymentId}}/fail
+X-Account-Id: {{accountId}}
+Content-Type: application/json
+
+{
+  "code": "PAY_PROCESS_CANCELED",
+  "message": "사용자에 의해 결제가 취소되었습니다."
+}
+
+### [실패] 결제 실패 (200, READY였으면 status = FAILED, 주문은 취소됨)
+POST {{host}}/api/v1/payments/{{paymentId}}/fail
+X-Account-Id: {{accountId}}
+Content-Type: application/json
+
+{
+  "code": "PAY_PROCESS_ABORTED",
+  "message": "결제가 중단되었습니다."
+}
+
+### [실패] code 없음 (400 COMMON4000)
+POST {{host}}/api/v1/payments/{{paymentId}}/fail
+X-Account-Id: {{accountId}}
+Content-Type: application/json
+
+{
+  "message": "code 없음"
+}
+
+### [조회] 결제 상태·결제수단·영수증·환불 금액 (200, 승인이 202였으면 여기서 최종 상태 확인)
+GET {{host}}/api/v1/payments/{{paymentId}}
+X-Account-Id: {{accountId}}
+
+### [조회] 다른 사람의 결제 (404 PAYMENT4040)
+GET {{host}}/api/v1/payments/{{paymentId}}
+X-Account-Id: 99999999-9999-4999-8999-999999999999

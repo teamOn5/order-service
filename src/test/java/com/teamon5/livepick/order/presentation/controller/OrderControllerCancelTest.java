@@ -16,6 +16,7 @@ import com.msa.common.web.exception.GlobalExceptionHandler;
 import com.teamon5.livepick.order.application.dto.OrderCancelResult;
 import com.teamon5.livepick.order.application.facade.OrderCreateFacade;
 import com.teamon5.livepick.order.application.service.OrderCancelService;
+import com.teamon5.livepick.order.application.service.OrderCompleteService;
 import com.teamon5.livepick.order.application.service.OrderQueryService;
 import com.teamon5.livepick.order.domain.enums.DeliveryStatus;
 import com.teamon5.livepick.order.domain.enums.OrderItemStatus;
@@ -44,7 +45,7 @@ class OrderControllerCancelTest {
   private final OrderCancelService cancelService = mock(OrderCancelService.class);
   private final MockMvc mockMvc = MockMvcBuilders
       .standaloneSetup(new OrderController(mock(OrderQueryService.class),
-          mock(OrderCreateFacade.class), cancelService))
+          mock(OrderCreateFacade.class), cancelService, mock(OrderCompleteService.class)))
       .setControllerAdvice(new GlobalExceptionHandler())
       .build();
 
@@ -108,7 +109,7 @@ class OrderControllerCancelTest {
     OrderShop shop = OrderShop.restore(20L, UUID.randomUUID(), UUID.randomUUID(), "쇼핑몰", null,
         3_000L, null, null, DeliveryStatus.READY_FOR_SHIPPING, List.of(item));
     return Order.restore(10L, UUID.randomUUID(), "ORD1", ACCOUNT, "idem", OrderSource.DIRECT,
-        OrderStatus.CANCEL_REQUESTED, OrderStatus.PAID, UUID.randomUUID(), 0L, null,
+        OrderStatus.CANCEL_REQUESTED, OrderStatus.PAID, UUID.randomUUID(), null, 0L, null,
         new Receiver("홍길동", "010-1234-5678", "06236", "서울시", null, null, null),
         List.of(shop), NOW, NOW, null, 0L);
   }

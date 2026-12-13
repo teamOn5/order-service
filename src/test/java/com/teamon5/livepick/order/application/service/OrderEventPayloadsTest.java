@@ -4,9 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.msa.common.event.order.AppliedCoupon;
 import com.msa.common.event.order.OrderCanceledEvent;
+import com.msa.common.event.order.OrderCompletedEvent;
 import com.msa.common.event.order.OrderCreatedEvent;
 import com.msa.common.event.order.OrderItemLine;
 import com.msa.common.event.order.OrderPaidEvent;
+import com.teamon5.livepick.order.domain.enums.CancelReason;
 import com.teamon5.livepick.order.domain.enums.DeliveryStatus;
 import com.teamon5.livepick.order.domain.enums.OrderItemStatus;
 import com.teamon5.livepick.order.domain.enums.OrderSource;
@@ -144,6 +146,52 @@ class OrderEventPayloadsTest {
         .isEqualTo(NOW.plusMinutes(2).atZone(ZoneId.systemDefault()).toInstant());
   }
 
+  @Test
+  void 결제_만료_취소는_결제_전_취소로_환불액_0이다() {
+    Order order = storedOrder(OrderStatus.CANCELED, null, NOW.plusMinutes(2));
+
+    OrderCanceledEvent event = OrderEventPayloads.paymentExpired(order, List.of());
+
+    assertThat(event.reason()).isEqualTo("PAYMENT_EXPIRED");
+    assertThat(event.wasPaid()).isFalse();
+    assertThat(event.refundedAmount()).isZero();
+    assertThat(event.cancelRequestUuid()).isNull();
+  }
+
+  @Test
+  void 취소_확정은_요청_사유와_요청_UUID와_실제_환불액을_담는다() {
+    Order order = storedOrder(OrderStatus.CANCELED, NOW.plusMinutes(1), NOW.plusMinutes(2));
+    UUID cancelRequestUuid = UUID.randomUUID();
+    OrderCouponInfo coupon = couponInfo(20L, 1_000L);
+
+    OrderCanceledEvent event = OrderEventPayloads.cancelConfirmed(order, List.of(coupon),
+        9_000L, CancelReason.SELLER_REQUEST, cancelRequestUuid);
+
+    assertThat(event.cancelType()).isEqualTo("FULL");
+    assertThat(event.wasPaid()).isTrue();
+    assertThat(event.refundedAmount()).isEqualTo(9_000L);
+    assertThat(event.reason()).isEqualTo("SELLER_REQUEST");
+    assertThat(event.cancelRequestUuid()).isEqualTo(cancelRequestUuid.toString());
+    assertThat(event.canceledItems()).hasSize(1);
+    assertThat(event.restoredCoupons()).hasSize(1);
+  }
+
+  @Test
+  void 구매_확정_이벤트에_확정_주체와_전체_상품과_확정_시각을_담는다() {
+    Order order = storedOrder(OrderStatus.COMPLETED, NOW.plusMinutes(1), null);
+
+    OrderCompletedEvent event = OrderEventPayloads.completed(order, OrderEventPayloads.BUYER);
+
+    assertThat(event.eventType()).isEqualTo("OrderCompleted");
+    assertThat(event.aggregateUuid()).isEqualTo(order.getOrderUuid().toString());
+    assertThat(event.orderNumber()).isEqualTo("ORD1");
+    assertThat(event.accountUuid()).isEqualTo(order.getAccountUuid().toString());
+    assertThat(event.completedBy()).isEqualTo("BUYER");
+    assertThat(event.items()).hasSize(1);
+    assertThat(event.completedAt())
+        .isEqualTo(NOW.plusDays(9).atZone(ZoneId.systemDefault()).toInstant());
+  }
+
   private static Order storedOrder(OrderStatus status, LocalDateTime paidAt,
       LocalDateTime canceledAt) {
     OrderItem item = OrderItem.restore(30L, UUID.randomUUID(), UUID.randomUUID(), null, null,
@@ -152,8 +200,8 @@ class OrderEventPayloadsTest {
     OrderShop shop = OrderShop.restore(20L, UUID.randomUUID(), SHOP_UUID, "쇼핑몰", null, 0L,
         null, null, DeliveryStatus.BEFORE_PAYMENT, List.of(item));
     return Order.restore(10L, UUID.randomUUID(), "ORD1", UUID.randomUUID(), "idem",
-        OrderSource.DIRECT, status, null, null, 0L, null, RECEIVER, List.of(shop), NOW, paidAt,
-        canceledAt, 0L);
+        OrderSource.DIRECT, status, null, null, null, 0L, null, RECEIVER, List.of(shop), NOW,
+        paidAt, canceledAt, status == OrderStatus.COMPLETED ? NOW.plusDays(9) : null, 0L);
   }
 
   private static OrderCouponInfo couponInfo(Long orderShopId, long discountAmount) {

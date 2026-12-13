@@ -3,6 +3,7 @@ package com.teamon5.livepick.order.infrastructure.repository;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.teamon5.livepick.order.domain.enums.CancelReason;
 import com.teamon5.livepick.order.domain.enums.DeliveryStatus;
 import com.teamon5.livepick.order.domain.enums.OrderItemStatus;
 import com.teamon5.livepick.order.domain.enums.OrderSource;
@@ -92,10 +93,32 @@ class OrderRepositoryImplTest {
 
     paymentSide.markPaid(NOW);
     orderRepository.save(paymentSide);
-    cancelSide.requestCancel(UUID.randomUUID());
+    cancelSide.requestCancel(UUID.randomUUID(), CancelReason.BUYER_REQUEST);
 
     assertThatThrownBy(() -> orderRepository.save(cancelSide))
         .isInstanceOf(OptimisticLockingFailureException.class);
+  }
+
+  @Test
+  void 취소_요청_사유를_저장하고_취소가_끝나면_지운다() {
+    UUID orderUuid = orderRepository.save(newOrder(shop(0L, item(PurchaseSource.productPage(), 1))))
+        .getOrderUuid();
+    UUID cancelRequest = UUID.randomUUID();
+    Order order = orderRepository.findByOrderUuid(orderUuid).orElseThrow();
+    order.requestCancel(cancelRequest, CancelReason.SELLER_REQUEST);
+    orderRepository.save(order);
+    flushAndClear();
+
+    Order requested = orderRepository.findByOrderUuid(orderUuid).orElseThrow();
+    assertThat(requested.getCancelReason()).isEqualTo(CancelReason.SELLER_REQUEST);
+
+    requested.confirmCancel(cancelRequest, 0L, NOW);
+    orderRepository.save(requested);
+    flushAndClear();
+
+    Order canceled = orderRepository.findByOrderUuid(orderUuid).orElseThrow();
+    assertThat(canceled.getStatus()).isEqualTo(OrderStatus.CANCELED);
+    assertThat(canceled.getCancelReason()).isNull();
   }
 
   @Test

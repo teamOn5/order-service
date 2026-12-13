@@ -89,7 +89,8 @@
 - **인증·인가:** Gateway가 JWT를 검증한 뒤 주입하는 헤더로 `SecurityContext` 및 리소스 소유권을 검증한다. (일반 요청마다 `user-service`에 Feign 호출하지 않음)
   - `X-Account-Id`: 사용자 식별자(액세스 토큰 `sub`). 주문 소유자 키로 사용한다.
   - `X-Internal-Token`: Gateway 경유 요청임을 증명하는 토큰.
-  - `X-User-Role`: 구매자/판매자/관리자 구분. **Gateway에 아직 없으므로 추가 요청 필요.** 추가 전까지 `/api/v1/seller/**`, `/api/v1/manager/**`는 구현하더라도 권한 검증을 완료로 간주하지 않는다.
+  - `X-User-Role`: `MEMBER`/`SELLER`/`MANAGER`. Gateway가 액세스 토큰의 역할로 넣는다.
+  - 헤더 검증은 common-auth로 한다. `X-Internal-Token` 서명 확인과 경로별 로그인·역할 규칙은 `application.yaml`의 `common.auth`에 둔다. ([convention.md](docs/convention.md#인증-헤더))
   - 클라이언트가 직접 보낸 같은 이름의 헤더는 Gateway가 제거한 뒤 다시 넣으므로, 서비스는 이 헤더를 신뢰하되 Gateway를 거치지 않은 직접 호출은 허용하지 않는다.
 
 ---
@@ -98,6 +99,7 @@
 - **배송지 (`OQ-1`):** 주소록 CRUD는 `user-service` 소유다. `order-service`는 `UserInternalClient`로 조회·검증한 뒤 `orders`에 불변 스냅샷만 저장한다. (`addressUuid`·`shippingAddress` 미지정 시 `GET /internal/users/{accountUuid}/addresses/default` 조회, 없으면 `400 ORDER4000`)
   - ⚠️ 현재 `user-service`에는 주소록 API가 없다. (`/internal/profiles`만 존재) 경로·응답 계약을 user-service 담당자와 확정하기 전까지 `UserInternalClient`는 계약 초안으로만 둔다.
 - **DDL (`OQ-2`):** `docs/order_db_ddl.sql`(order 모듈 전용)을 스키마 기준으로 관리한다. 결제 테이블은 `docs/payment_db_ddl.sql`(payment 모듈 전용)로 관리한다. 노션 설계서 8장 DDL은 구버전이다.
+  - 운영·dev DB는 기동할 때 Flyway(`src/main/resources/db/migration`)로 맞춘다. 스키마를 바꾸면 `docs` DDL을 고치고 같은 변경을 새 버전 파일(V3~)로 추가한다. 이미 배포된 버전 파일은 고치지 않는다. `FlywayMigrationTest`가 마이그레이션 결과와 `docs` DDL이 같은지 확인한다.
 - **결제 & 취소/환불 (`OQ-3`, `OQ-4`):**
   - PG는 **토스페이먼츠(TossPayments)** 를 사용한다.
   - `READY` 만료 TTL은 **15분**이며 만료 판단은 **`payment` 모듈이 소유**한다. (`order`는 만료 타이머를 두지 않음) 재고·쿠폰 서비스의 예약 만료는 이보다 길게 두는 최종 안전장치다.
@@ -112,7 +114,7 @@
   - Kafka 메시지는 `common-event`(`com.teamon5:common-event`, order는 `v1.4.0` 사용)의 `EventEnvelope` 규격과 `EventJson` 직렬화를 사용한다. 이벤트 추가·발행·수신 방법은 `common-module/common-event/README.md`를 따른다.
   - 토픽은 도메인 단위(`order.events`, `payment.events`)이고 Kafka key는 `aggregateUuid`다. 구독자는 `eventType`으로 분기한다.
   - 판매자 매출 통계 API는 포함하지 않고 `order.paid` / `order.canceled` 원천 이벤트만 발행한다.
-  - `auth.user.soft-deleted` 수신 시 `CREATED` 미결제 주문을 취소하고, 일반 운영 주문 데이터의 불필요한 수령인·프로필 정보는 즉시 마스킹·삭제하며 법정 보존 대상 거래기록만 분리 보관한다.
+  - 회원 탈퇴(`auth.events` / `AccountWithdrawn`) 수신 시 `CREATED` 미결제 주문을 취소 요청하고(O-23), 결제된 주문은 그대로 진행한다. 4-1 보존 기간 결정 후 일반 운영 주문 데이터의 불필요한 수령인·프로필 정보는 즉시 마스킹·삭제하며 법정 보존 대상 거래기록만 분리 보관한다.
 
 ### 4-0. 주문·결제 이벤트 흐름 (확정)
 > 이벤트 이름·토픽·payload 필드는 **`docs/order_event_contract.md`**(order)와 **`docs/payment_event_contract.md`**(payment)를 따른다. 아래 표의 `order.created` 같은 표기는 `order.events` 토픽의 `OrderCreated` 이벤트를 뜻한다. (이벤트별 토픽 사용 금지)

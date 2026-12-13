@@ -8,6 +8,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.msa.common.core.error.BusinessException;
+import com.teamon5.livepick.order.domain.enums.CancelReason;
 import com.teamon5.livepick.order.domain.enums.DeliveryStatus;
 import com.teamon5.livepick.order.domain.enums.OrderStatus;
 import com.teamon5.livepick.order.domain.exception.OrderErrorCode;
@@ -125,7 +126,7 @@ class OrderDeliveryTransitionTest {
   void 결제_완료가_아닌_주문은_배송을_바꿀_수_없다() {
     Order unpaid = newOrder();
     Order cancelRequested = paidOrder();
-    cancelRequested.requestCancel(UUID.randomUUID());
+    cancelRequested.requestCancel(UUID.randomUUID(), CancelReason.BUYER_REQUEST);
 
     for (Order order : new Order[] {unpaid, cancelRequested}) {
       assertErrorCode(() -> order.updateDelivery(order.getShops().get(0).getOrderShopUuid(),

@@ -26,7 +26,7 @@ public class ShopClientAdapter implements ShopClient {
   public Optional<ShopInfo> findShop(UUID shopUuid) {
     ShopInternalResponse response;
     try {
-      response = shopFeignClient.getShop(shopUuid.toString());
+      response = shopFeignClient.getShop(shopUuid.toString()).getBody();
     } catch (FeignException.NotFound e) {
       return Optional.empty();
     } catch (FeignException e) {

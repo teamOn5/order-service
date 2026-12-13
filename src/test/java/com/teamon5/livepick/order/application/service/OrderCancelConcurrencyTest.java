@@ -8,15 +8,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.msa.common.core.error.BusinessException;
 import com.msa.common.event.EventEnvelope;
 import com.msa.common.event.EventJson;
+import com.msa.common.event.payment.PaymentApprovedEvent;
 import com.teamon5.livepick.order.domain.exception.OrderErrorCode;
 import com.teamon5.livepick.order.domain.model.Order;
 import com.teamon5.livepick.order.domain.model.OrderShop;
 import com.teamon5.livepick.order.domain.repository.OrderRepository;
 import com.teamon5.livepick.order.infrastructure.repository.OrderRepositoryImpl;
+import com.teamon5.livepick.order.infrastructure.repository.OrderReturnRepositoryImpl;
 import com.teamon5.livepick.ordercoupon.application.service.OrderCouponCommandServiceImpl;
 import com.teamon5.livepick.ordercoupon.application.service.OrderCouponQueryServiceImpl;
 import com.teamon5.livepick.ordercoupon.infrastructure.repository.OrderCouponRepositoryImpl;
-import com.teamon5.livepick.orderevent.application.dto.PaymentApprovedEvent;
 import com.teamon5.livepick.orderevent.application.service.OrderEventPublishServiceImpl;
 import com.teamon5.livepick.orderevent.application.service.PaymentEventService;
 import com.teamon5.livepick.orderevent.application.service.PaymentEventServiceImpl;
@@ -39,7 +40,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 @Import({OrderCancelServiceImpl.class, OrderCommandServiceImpl.class, OrderRepositoryImpl.class,
     OrderCouponCommandServiceImpl.class, OrderCouponQueryServiceImpl.class,
     OrderCouponRepositoryImpl.class, OrderEventPublishServiceImpl.class,
-    OutboxEventRepositoryImpl.class, OrderPaymentServiceImpl.class,
+    OutboxEventRepositoryImpl.class, OrderPaymentServiceImpl.class, OrderReturnRepositoryImpl.class,
     PaymentEventServiceImpl.class, ProcessedEventRepositoryImpl.class})
 class OrderCancelConcurrencyTest extends MySqlIntegrationTest {
 

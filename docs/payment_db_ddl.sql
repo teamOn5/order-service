@@ -49,7 +49,7 @@ CREATE TABLE payment_transactions (
     transaction_type      VARCHAR(20)  NOT NULL COMMENT 'APPROVE | CANCEL',
     requested_amount      BIGINT       NOT NULL,
     status                VARCHAR(20)  NOT NULL COMMENT 'PROCESSING | UNKNOWN | SUCCEEDED | FAILED',
-    idempotency_key       VARCHAR(300) NOT NULL COMMENT '토스 Idempotency-Key 헤더 값 (= transaction_uuid)',
+    idempotency_key       VARCHAR(300) NOT NULL COMMENT '토스 Idempotency-Key 헤더 값 (승인 = transaction_uuid, 취소 = cancel_request_uuid)',
     pg_transaction_key    VARCHAR(64)  NULL     COMMENT '토스 transactionKey',
     cancel_request_uuid   CHAR(36)     NULL     COMMENT 'CANCEL 거래의 원 취소 요청 (OrderCancelRequested.cancelRequestUuid)',
     order_item_uuids      JSON         NULL     COMMENT 'CANCEL 거래의 취소 대상. 결과 이벤트에 그대로 돌려준다',
@@ -58,6 +58,8 @@ CREATE TABLE payment_transactions (
     fail_code             VARCHAR(100) NULL,
     fail_message          VARCHAR(510) NULL,
     succeeded_at          DATETIME(6)  NULL,
+    reconcile_count       INT          NOT NULL DEFAULT 0 COMMENT '보정에서 토스 조회로 결과를 확인한 횟수 (최대 10)',
+    next_reconcile_at     DATETIME(6)  NULL     COMMENT '다음 보정 확인 시각. NULL이면 바로 대상',
     created_at            DATETIME(6)  NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     updated_at            DATETIME(6)  NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
     PRIMARY KEY (id),
@@ -97,3 +99,24 @@ CREATE TABLE payment_processed_events (
     processed_at          DATETIME(6)  NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     PRIMARY KEY (event_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='payment 모듈 수신 이벤트 멱등 로그';
+
+-- 5. 승인 중(PROCESSING)에 받은 주문 취소 요청 — 승인이 끝나면 스케줄러가 이어서 처리한다 (P-12)
+CREATE TABLE payment_pending_cancels (
+    id                    BIGINT       NOT NULL AUTO_INCREMENT,
+    payment_id            BIGINT       NOT NULL,
+    cancel_request_uuid   CHAR(36)     NOT NULL COMMENT 'OrderCancelRequested.cancelRequestUuid',
+    cancel_type           VARCHAR(20)  NOT NULL COMMENT 'FULL | PARTIAL',
+    order_item_uuids      JSON         NOT NULL COMMENT '결과 이벤트에 그대로 돌려준다',
+    refund_amount         BIGINT       NOT NULL COMMENT 'order가 계산한 환불 요청 금액 (기록용)',
+    reason                VARCHAR(50)  NULL     COMMENT 'OrderCancelRequested.reason (토스 cancelReason 문구 선택)',
+    status                VARCHAR(20)  NOT NULL COMMENT 'WAITING | DONE',
+    processed_at          DATETIME(6)  NULL,
+    version               BIGINT       NOT NULL DEFAULT 0,
+    created_at            DATETIME(6)  NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    updated_at            DATETIME(6)  NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_payment_pending_cancel_request (cancel_request_uuid) COMMENT '같은 취소 요청을 두 번 저장하지 않음',
+    KEY idx_payment_pending_cancel_status (status, id) COMMENT '대기 요청 처리 스케줄러',
+    CONSTRAINT fk_payment_pending_cancel_payment FOREIGN KEY (payment_id) REFERENCES payments (id),
+    CONSTRAINT ck_payment_pending_cancel_amount CHECK (refund_amount >= 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='승인 중 받은 취소 요청';

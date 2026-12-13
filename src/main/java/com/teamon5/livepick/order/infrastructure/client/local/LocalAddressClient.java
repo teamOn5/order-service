@@ -7,7 +7,7 @@ import java.util.UUID;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
-// user-service 배송지 내부 API(US-1)가 생기기 전까지 로컬에서 쓰는 고정 배송지다.
+// user-service 없이 로컬에서 주문 흐름을 확인하기 위한 고정 배송지다.
 // 어떤 회원이든 같은 기본 배송지 하나를 가진 것으로 본다.
 @Component
 @Profile("local")

@@ -2,6 +2,7 @@ package com.teamon5.livepick.order.presentation.dto;
 
 import com.msa.common.core.page.PageConstants;
 import com.teamon5.livepick.order.domain.enums.OrderStatus;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
@@ -10,10 +11,16 @@ import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.format.annotation.DateTimeFormat.ISO;
 
 public record OrderSearchRequest(
+    @Schema(description = "주문 상태. CREATED 결제 전, PAID 결제 완료, CANCEL_REQUESTED 취소 요청 중(환불 대기),"
+        + " PARTIALLY_CANCELED 부분 취소, CANCELED 취소 완료, COMPLETED 주문 완료. 비우면 전체")
     OrderStatus status,
+    @Schema(description = "주문일 시작 (포함, yyyy-MM-dd). 비우면 제한 없음", example = "2026-12-01")
     @DateTimeFormat(iso = ISO.DATE) LocalDate from,
+    @Schema(description = "주문일 끝 (포함, yyyy-MM-dd). 비우면 제한 없음", example = "2026-12-31")
     @DateTimeFormat(iso = ISO.DATE) LocalDate to,
+    @Schema(description = "페이지 번호, 0부터 시작 (기본 0)", example = "0")
     @PositiveOrZero Integer page,
+    @Schema(description = "페이지 크기, 1~100 (기본 20)", example = "20")
     @Positive @Max(PageConstants.MAX_SIZE) Integer size) {
 
   public int pageOrDefault() {

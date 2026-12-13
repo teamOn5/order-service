@@ -34,7 +34,10 @@ public enum OrderErrorCode implements ErrorCode {
       "택배사(50자 이하)와 송장번호(100자 이하)를 입력해야 합니다."),
   UNSUPPORTED_DELIVERY_STATUS("ORDER40018", HttpStatus.BAD_REQUEST,
       "판매자는 배송 중(IN_DELIVERY)과 배송 완료(DELIVERED)로만 바꿀 수 있습니다."),
+  INVALID_RETURN_REQUEST("ORDER40019", HttpStatus.BAD_REQUEST,
+      "반품 사유와 회수 방법이 필요하고, 상세 사유는 500자, 기사 메시지는 100자, 거절 사유는 1자 이상 255자 이하여야 합니다."),
   ORDER_NOT_FOUND("ORDER4040", HttpStatus.NOT_FOUND, "주문을 찾을 수 없습니다."),
+  RETURN_NOT_FOUND("ORDER4041", HttpStatus.NOT_FOUND, "반품 신청을 찾을 수 없습니다."),
   INVALID_ORDER_STATUS_TRANSITION("ORDER4090", HttpStatus.CONFLICT, "현재 주문 상태에서 처리할 수 없습니다."),
   CANCEL_REQUEST_MISMATCH("ORDER4091", HttpStatus.CONFLICT, "진행 중인 취소 요청과 일치하지 않습니다."),
   OUT_OF_STOCK("ORDER4092", HttpStatus.CONFLICT, "재고가 부족한 상품이 있습니다."),
@@ -46,7 +49,14 @@ public enum OrderErrorCode implements ErrorCode {
       "여러 쇼핑몰 상품이 함께 있는 주문은 판매자가 취소할 수 없습니다."),
   INVALID_DELIVERY_STATUS_TRANSITION("ORDER4098", HttpStatus.CONFLICT,
       "현재 배송 상태에서 변경할 수 없습니다."),
-  DELIVERY_ALREADY_UPDATED("ORDER4099", HttpStatus.CONFLICT, "이미 같은 배송 정보로 반영되어 있습니다.");
+  DELIVERY_ALREADY_UPDATED("ORDER4099", HttpStatus.CONFLICT, "이미 같은 배송 정보로 반영되어 있습니다."),
+  DELIVERY_NOT_COMPLETED("ORDER40910", HttpStatus.CONFLICT, "배송이 모두 완료된 주문만 구매 확정할 수 있습니다."),
+  RETURN_NOT_AVAILABLE("ORDER40911", HttpStatus.CONFLICT,
+      "배송이 완료되고 구매 확정 전인 주문만 반품을 신청할 수 있습니다."),
+  MULTI_SHOP_ORDER_RETURN_NOT_SUPPORTED("ORDER40912", HttpStatus.CONFLICT,
+      "여러 쇼핑몰 상품이 함께 있는 주문은 아직 반품할 수 없습니다."),
+  INVALID_RETURN_STATUS_TRANSITION("ORDER40913", HttpStatus.CONFLICT,
+      "현재 반품 상태에서 처리할 수 없습니다.");
 
   private final String code;
   private final HttpStatus httpStatus;

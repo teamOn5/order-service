@@ -60,7 +60,7 @@ payment가 쓰는 필드만 적는다. 전체는 order_event_contract.md 2-1.
 - `FAILED`·`EXPIRED`·`CANCELED`는 그 전에 `PaymentFailed`·`PaymentCanceled`가 먼저 나갔으므로 order는 이미 취소로 끝났고, 이 `PaymentCancelFailed`는 대기 중인 취소 요청과 달라 무시된다.
 - `APPROVED`에서 FULL 취소의 환불 금액은 order의 `refundAmount`가 아니라 payment가 아는 남은 금액(`amount - canceled_amount`)으로 한다. 둘이 다르면 로그를 남긴다. order의 금액 계산은 부분 취소(D-5) 때 쓴다.
 
-## 2. 발행 이벤트 (common-event `com.msa.common.event.payment`, P-15에서 추가. 그 전에는 P-03의 로컬 record)
+## 2. 발행 이벤트 (common-event `com.msa.common.event.payment`, 1.8.0부터. P-15에서 로컬 record를 교체)
 
 ### 2-1. `PaymentApproved`
 
@@ -128,6 +128,8 @@ payment가 쓰는 필드만 적는다. 전체는 order_event_contract.md 2-1.
 ```
 
 ## 3. common-event 추가안 (common-module PR, 요청서 CM-2·CM-3)
+
+> common-module #38/#39로 반영돼 common-event 1.8.0에 배포됐다. 아래는 당시 추가안 기록이다.
 
 | 추가 | 내용 |
 |---|---|

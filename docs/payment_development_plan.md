@@ -29,12 +29,12 @@
 | READY 생성 (D-1) | `OrderCreated`를 받을 때 만든다. 결제 준비 조회 때 아직 없으면 `409 PAYMENT4090`, 프론트가 다시 조회한다 (#103) |
 | 토스 연동 (D-2) | 결제위젯 v2. `customerKey` = 계정 UUID. 사용자가 결제창을 닫거나 취소(`PAY_PROCESS_CANCELED`)하면 `READY`를 유지하고 이벤트를 보내지 않는다 (#103) |
 | 식별자·경로 (D-3) | 토스 `orderId` = `paymentId`(결제 UUID). `GET /api/v1/payments/orders/{orderId}`, `POST /api/v1/payments/{paymentId}/confirm`, `POST /api/v1/payments/{paymentId}/fail`, `GET /api/v1/payments/{paymentId}` (#103) |
+| PG 보정 (D-4) | 1분마다 `UNKNOWN` 거래와 5분 지난 `PROCESSING` 거래를 토스 조회로 확인한다. 다음 확인까지 1분부터 두 배씩 늘려 최대 1시간, 최대 10회(약 5시간)까지 확인하고, 끝내 모르면 error 로그로 운영자 확인을 요청한다. 토스에 반영되지 않았으면 같은 멱등 키로 다시 요청한다 (#148) |
 
 ## 결정 필요
 
 | # | 항목 | 관련 |
 |---|---|---|
-| D-4 | PG `UNKNOWN` 보정 주기와 최대 재조회 횟수, 끝내 모를 때의 처리 | P-14 |
 | D-5 | 부분 취소 금액 배분 (AGENTS.md 4-1 미결정, order O-21과 같은 결정) | P-13 |
 
 ## 백로그
@@ -42,22 +42,22 @@
 | 키 | 단계 | 제목 | 내부 선행 | 결정·타 팀 선행 | 상태 | 이슈 |
 |---|---|---|---|---|---|---|
 | P-00 | 0. 설계 | docs : 결제 DB·API·이벤트 명세 정의 | - | - | 완료 | #103 |
-| P-01 | 1. 도메인·영속 | feat : 결제 도메인 모델과 에러 코드 정의 | P-00 | - | 진행 | #107 |
-| P-02 | 1. 도메인·영속 | feat : 결제 JPA 엔티티·매퍼·저장소 정의 | P-01 | - | 대기 | - |
-| P-03 | 2. 이벤트 | feat : 결제 이벤트 Outbox 저장·Kafka 릴레이 | P-02 | CM-2·3 (로컬 payload로 선행) | 대기 | - |
-| P-04 | 2. 이벤트 | feat : OrderCreated 수신과 결제 대기(READY) 생성 | P-02 | - | 대기 | - |
-| P-05 | 3. 결제 | feat : 결제 준비 조회 API | P-04 | - | 대기 | - |
-| P-06 | 3. 결제 | feat : 토스페이먼츠 클라이언트 (승인·취소·조회) | P-01 | - | 대기 | - |
-| P-07 | 3. 결제 | feat : 결제 승인 API | P-03·05·06 | - | 대기 | - |
-| P-08 | 3. 결제 | feat : 결제 실패 처리 API | P-03·05 | - | 대기 | - |
-| P-09 | 3. 결제 | feat : 결제 조회 API | P-07 | - | 대기 | - |
-| P-10 | 4. 만료 | feat : 미결제 15분 만료 스케줄러 | P-03·04 | - | 대기 | - |
-| P-11 | 5. 취소 | feat : 주문 취소 요청 처리 (READY 취소·전체 환불) | P-03·04·06 | - | 대기 | - |
-| P-12 | 5. 취소 | feat : 결제 승인과 취소 요청이 겹칠 때 환불 이어 처리 | P-07·11 | - | 대기 | - |
+| P-01 | 1. 도메인·영속 | feat : 결제 도메인 모델과 에러 코드 정의 | P-00 | - | 완료 | #107 |
+| P-02 | 1. 도메인·영속 | feat : 결제 JPA 엔티티·매퍼·저장소 정의 | P-01 | - | 완료 | #112 |
+| P-03 | 2. 이벤트 | feat : 결제 이벤트 Outbox 저장·Kafka 릴레이 | P-02 | CM-2·3 (로컬 payload로 선행) | 완료 | #116 |
+| P-04 | 2. 이벤트 | feat : OrderCreated 수신과 결제 대기(READY) 생성 | P-02 | - | 완료 | #120 |
+| P-05 | 3. 결제 | feat : 결제 준비 조회 API | P-04 | - | 완료 | #123 |
+| P-06 | 3. 결제 | feat : 토스페이먼츠 클라이언트 (승인·취소·조회) | P-01 | - | 완료 | #125 |
+| P-07 | 3. 결제 | feat : 결제 승인 API | P-03·05·06 | - | 완료 | #128 |
+| P-08 | 3. 결제 | feat : 결제 실패 처리 API | P-03·05 | - | 완료 | #132 |
+| P-09 | 3. 결제 | feat : 결제 조회 API | P-07 | - | 완료 | #135 |
+| P-10 | 4. 만료 | feat : 미결제 15분 만료 스케줄러 | P-03·04 | - | 완료 | #137 |
+| P-11 | 5. 취소 | feat : 주문 취소 요청 처리 (READY 취소·전체 환불) | P-03·04·06 | - | 완료 | #140 |
+| P-12 | 5. 취소 | feat : 결제 승인과 취소 요청이 겹칠 때 환불 이어 처리 | P-07·11 | - | 완료 | #144 |
 | P-13 | 5. 취소 | feat : 부분 환불 (정책 확정 후) | P-11 | D-5 | 보류 (4-1 부분 취소 정책) | - |
-| P-14 | 6. 보정 | feat : PG UNKNOWN 보정 스케줄러 | P-07·11 | D-4 | 결정 필요 | - |
-| P-15 | 7. 연동·운영 | refactor : common-event 결제 이벤트로 전환 | P-03 | CM-2·3 배포 | 선행 필요 | - |
-| P-16 | 7. 연동·운영 | chore : Gateway 결제 API 라우팅 | P-05 | gateway 담당 (GW-1) | 선행 필요 | - |
+| P-14 | 6. 보정 | feat : PG UNKNOWN 보정 스케줄러 | P-07·11 | D-4 | 완료 | #148 |
+| P-15 | 7. 연동·운영 | refactor : common-event 결제 이벤트로 전환 | P-03 | CM-2·3 배포 (common-event 1.8.0) | 완료 | #212 |
+| P-16 | 7. 연동·운영 | chore : Gateway 결제 API 라우팅 | P-05 | gateway 담당 (GW-1) | 완료 | teamOn5/gateway-server#15 |
 
 권장 착수 순서: 1단계(P-01·02) → 2단계 이벤트(P-03·04) → 3단계 결제(P-05·06 → P-07·08 → P-09) → 4단계 만료(P-10) → 5단계 취소(P-11·12) → 6단계 보정(P-14). P-06은 P-01 뒤 언제든 진행할 수 있다.
 
@@ -228,7 +228,7 @@ D-5(AGENTS.md 4-1) 확정 후 `PARTIAL` 취소, `PARTIALLY_CANCELED` 전이, `ca
 `UNKNOWN` 거래를 토스 조회 API로 다시 확인해 결과를 확정하고 이벤트를 보낸다.
 
 #### changes
-- 스케줄러: `UNKNOWN` 거래 조회 → 토스 조회 → 승인·실패·취소 확정 + 이벤트
+- 스케줄러: `UNKNOWN` 거래와 일정 시간이 지난 `PROCESSING` 승인 거래(P-07에서 결과 저장에 실패한 경우) 조회 → 토스 조회 → 승인·실패·취소 확정 + 이벤트
 - 끝내 확인되지 않으면 알림 (D-4)
 
 ### P-15 · refactor : common-event 결제 이벤트로 전환
@@ -237,7 +237,7 @@ D-5(AGENTS.md 4-1) 확정 후 `PARTIAL` 취소, `PARTIALLY_CANCELED` 전이, `ca
 common-event에 `payment` 패키지가 배포되면 로컬 payload를 common-event 클래스로 바꾼다. (order #99와 같은 방식)
 
 #### changes
-- common-module PR: `com.msa.common.event.payment` record 4종, `PaymentEventType`, `EventTopics.PAYMENT_EVENTS` (payment_event_contract.md 3장)
+- common-module PR: `com.msa.common.event.payment` record 4종, `PaymentEventType`, `EventTopics.PAYMENT_EVENTS` (payment_event_contract.md 3장) — common-module #38/#39, common-event 1.8.0 배포 완료
 - payment의 로컬 record와 order `orderevent/application/dto`의 `PaymentApprovedEvent`·`PaymentFailedEvent`를 common-event 클래스로 교체
 
 ### P-16 · chore : Gateway 결제 API 라우팅
