@@ -99,6 +99,7 @@
 - **배송지 (`OQ-1`):** 주소록 CRUD는 `user-service` 소유다. `order-service`는 `UserInternalClient`로 조회·검증한 뒤 `orders`에 불변 스냅샷만 저장한다. (`addressUuid`·`shippingAddress` 미지정 시 `GET /internal/users/{accountUuid}/addresses/default` 조회, 없으면 `400 ORDER4000`)
   - ⚠️ 현재 `user-service`에는 주소록 API가 없다. (`/internal/profiles`만 존재) 경로·응답 계약을 user-service 담당자와 확정하기 전까지 `UserInternalClient`는 계약 초안으로만 둔다.
 - **DDL (`OQ-2`):** `docs/order_db_ddl.sql`(order 모듈 전용)을 스키마 기준으로 관리한다. 결제 테이블은 `docs/payment_db_ddl.sql`(payment 모듈 전용)로 관리한다. 노션 설계서 8장 DDL은 구버전이다.
+  - 운영·dev DB는 기동할 때 Flyway(`src/main/resources/db/migration`)로 맞춘다. 스키마를 바꾸면 `docs` DDL을 고치고 같은 변경을 새 버전 파일(V3~)로 추가한다. 이미 배포된 버전 파일은 고치지 않는다. `FlywayMigrationTest`가 마이그레이션 결과와 `docs` DDL이 같은지 확인한다.
 - **결제 & 취소/환불 (`OQ-3`, `OQ-4`):**
   - PG는 **토스페이먼츠(TossPayments)** 를 사용한다.
   - `READY` 만료 TTL은 **15분**이며 만료 판단은 **`payment` 모듈이 소유**한다. (`order`는 만료 타이머를 두지 않음) 재고·쿠폰 서비스의 예약 만료는 이보다 길게 두는 최종 안전장치다.
