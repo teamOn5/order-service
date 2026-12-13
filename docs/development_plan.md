@@ -146,7 +146,7 @@ order-service 개발 지침을 live-service·coupon-service와 같은 모듈별 
 #### background
 - JPA 연관관계를 쓰지 않고 `order_id`(내부 Long)로 참조한다. 외부에는 `order_uuid`만 노출한다.
 - UUID는 `CHAR(36)`(`preferred_uuid_jdbc_type: CHAR`)로 저장한다.
-- DDL 변경이 생기면 `docs/order_db_ddl.sql`을 함께 고친다.
+- DDL 변경이 생기면 `docs/order_db_ddl.sql`을 함께 고치고 Flyway 마이그레이션(`db/migration` V3~)을 추가한다.
 
 ### O-06 · feat : 주문 쿠폰·보상·Outbox 도메인 모델과 JPA 엔티티 정의
 
