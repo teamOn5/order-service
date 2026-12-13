@@ -7,6 +7,9 @@ spring:
   jpa:
     hibernate:
       ddl-auto: create-drop
+  # H2는 Hibernate가 스키마를 만든다. 마이그레이션은 FlywayMigrationTest가 MySQL로 검증한다.
+  flyway:
+    enabled: false
     open-in-view: false
   data:
     redis:
